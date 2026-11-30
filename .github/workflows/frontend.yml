@@ -37,6 +37,8 @@ jobs:
         run: npm run lint
       - name: TypeScript
         run: npx tsc --noEmit
+      - name: Frontend contract checks
+        run: npm run test:contract
       - name: Production build
         run: npm run build
         env:

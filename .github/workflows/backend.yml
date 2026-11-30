@@ -49,6 +49,8 @@ jobs:
         run: composer validate --no-check-publish
       - name: Install dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Dependency security audit
+        run: composer audit --locked --no-interaction
       - name: Prepare environment
         run: |
           cp .env.example .env
@@ -68,8 +70,8 @@ jobs:
           MAIL_MAILER: array
       - name: PHP syntax
         run: find app routes config bootstrap database tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Run Laravel tests
-        run: php artisan test
+      - name: Database migration verification
+        run: php artisan migrate --force
         env:
           APP_ENV: testing
           APP_DEBUG: true
@@ -83,3 +85,29 @@ jobs:
           CACHE_STORE: array
           QUEUE_CONNECTION: sync
           MAIL_MAILER: array
+      - name: Code style
+        run: vendor/bin/pint --test
+      - name: Run Laravel tests
+        run: |
+          mkdir -p storage/test-results
+          php artisan test --log-junit storage/test-results/junit.xml
+        env:
+          APP_ENV: testing
+          APP_DEBUG: true
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: northstar_test
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          SESSION_DRIVER: array
+          CACHE_STORE: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+      - name: Upload backend test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: backend/storage/test-results/junit.xml
+          if-no-files-found: ignore

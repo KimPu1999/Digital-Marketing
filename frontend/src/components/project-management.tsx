@@ -16,7 +16,7 @@ const projectViews = [
 ] as const;
 
 function listData<T>(payload: ApiList<T>): T[] {
-  return Array.isArray(payload.data) ? payload.data : payload.data.data;
+  return Array.isArray(payload.data) ? payload.data : Array.isArray(payload.data?.data) ? payload.data.data : [];
 }
 
 function date(value?: string) { return value ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value)) : "—"; }

@@ -15,7 +15,7 @@ type ListResponse<T> = { data: T[] | { data: T[]; meta?: { total?: number; curre
 const views = [["overview", "Overview"], ["campaigns", "Campaigns"], ["calendar", "Content calendar"], ["seo", "SEO"], ["social", "Social"], ["advertising", "Advertising"], ["content", "Content"], ["email", "Email"], ["automation", "Automation"], ["analytics", "Analytics"], ["reports", "Reports"], ["integrations", "Integrations"], ["settings", "Settings"]] as const;
 const unsupported = new Set(["advertising", "calendar", "content", "analytics"]);
 
-function rows<T>(response: ListResponse<T>): T[] { return Array.isArray(response.data) ? response.data : response.data.data; }
+function rows<T>(response: ListResponse<T>): T[] { return Array.isArray(response.data) ? response.data : Array.isArray(response.data?.data) ? response.data.data : []; }
 function display(value: unknown) { return value === null || value === undefined || value === "" ? "—" : String(value); }
 function date(value?: string) { return value ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value)) : "—"; }
 function money(value: unknown, currency = "USD") { return value === null || value === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(value)); }

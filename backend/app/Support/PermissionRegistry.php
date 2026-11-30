@@ -71,7 +71,21 @@ final class PermissionRegistry
             'performance.settings.manage' => 'Manage performance settings',
         ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $legacy + $definitions;
+        $qaPermissions = [
+            'qa.dashboard.view' => 'View QA dashboard',
+            'qa.test_results.view' => 'View QA test results',
+            'qa.test_results.import' => 'Import verified QA results',
+            'qa.coverage.view' => 'View QA coverage',
+            'qa.bugs.view' => 'View QA bugs',
+            'qa.bugs.manage' => 'Manage QA bugs',
+            'qa.reports.view' => 'View QA reports',
+            'qa.reports.export' => 'Export QA reports',
+            'qa.release_readiness.view' => 'View QA release readiness',
+            'qa.release_readiness.approve' => 'Approve QA release readiness',
+            'qa.settings.manage' => 'Manage QA settings',
+        ];
+
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
@@ -89,6 +103,7 @@ final class PermissionRegistry
             'analytics-manager' => ['name' => 'Analytics Manager', 'permissions' => ['analytics.dashboard.view', 'analytics.business.view', 'analytics.website.view', 'analytics.customers.view', 'analytics.sales.view', 'analytics.projects.view', 'analytics.team.view', 'analytics.marketing.view', 'analytics.finance.view', 'analytics.subscriptions.view', 'analytics.support.view', 'analytics.kpis.manage', 'analytics.dashboards.create', 'analytics.dashboards.manage', 'analytics.reports.create', 'analytics.reports.generate', 'analytics.reports.export', 'analytics.reports.approve', 'analytics.reports.publish', 'analytics.schedules.manage', 'analytics.sources.manage', 'analytics.synchronization.manage', 'analytics.data_quality.view', 'analytics.alerts.manage']],
             'security-manager' => ['name' => 'Security Manager', 'permissions' => ['security.dashboard.view', 'security.events.read', 'security.alerts.manage', 'security.incidents.manage', 'security.users.manage', 'security.roles.manage', 'security.sessions.manage', 'security.invitations.manage', 'security.mfa.manage', 'security.assessments.manage', 'security.findings.manage', 'security.backups.read', 'security.backups.manage', 'security.policies.manage', 'security.settings.manage', 'security.audit.read']],
             'performance-manager' => ['name' => 'Performance Manager', 'permissions' => ['performance.dashboard.view', 'performance.application.view', 'performance.database.view', 'performance.slow_queries.view', 'performance.cache.view', 'performance.cache.manage', 'performance.queues.view', 'performance.queues.retry', 'performance.scheduler.view', 'performance.health.view', 'performance.alerts.manage', 'performance.benchmarks.view', 'performance.reports.export', 'performance.settings.manage']],
+            'qa-manager' => ['name' => 'QA Manager', 'permissions' => ['qa.dashboard.view', 'qa.test_results.view', 'qa.coverage.view', 'qa.bugs.view', 'qa.bugs.manage', 'qa.reports.view', 'qa.reports.export', 'qa.release_readiness.view', 'qa.release_readiness.approve', 'qa.settings.manage']],
             'billing-administrator' => ['name' => 'Billing Administrator', 'permissions' => ['finance.dashboard.read', 'finance.pricing.manage', 'finance.packages.read', 'finance.packages.manage', 'finance.quotations.read', 'finance.quotations.create', 'finance.quotations.approve', 'finance.quotations.manage', 'finance.contracts.read', 'finance.contracts.create', 'finance.orders.read', 'finance.orders.create', 'finance.invoices.read', 'finance.invoices.create', 'finance.invoices.issue', 'finance.payments.read', 'finance.payments.create', 'finance.payment_methods.manage', 'finance.receipts.read', 'finance.subscriptions.read', 'finance.subscriptions.manage', 'finance.discounts.manage', 'finance.reports.read']],
             'payment-reviewer' => ['name' => 'Payment Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.payments.read', 'finance.payments.confirm', 'finance.payments.allocate', 'finance.payment_proofs.read', 'finance.payment_proofs.verify', 'finance.receipts.read', 'finance.refunds.read']],
             'expense-reviewer' => ['name' => 'Expense Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.expenses.read', 'finance.expenses.create', 'finance.expenses.approve', 'finance.vendors.manage', 'finance.reports.read']],

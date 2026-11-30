@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:contract": "node scripts/contract-check.mjs",
+    "test": "npm run test:contract"
   },
   "dependencies": {
     "lucide-react": "^1.63.0",

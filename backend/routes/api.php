@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\AdminMediaController;
 use App\Http\Controllers\Api\AdminNavigationController;
 use App\Http\Controllers\Api\AdminPageController;
 use App\Http\Controllers\Api\AdminPerformanceController;
+use App\Http\Controllers\Api\AdminQaController;
 use App\Http\Controllers\Api\AdminProjectController;
 use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSettingsController;
@@ -348,6 +349,16 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::patch('/alerts/{event}/acknowledge', [AdminPerformanceController::class, 'acknowledgeAlert'])->middleware('permission:performance.alerts.manage');
         Route::get('/settings', [AdminPerformanceController::class, 'settings'])->middleware('permission:performance.settings.manage');
         Route::put('/settings/{key}', [AdminPerformanceController::class, 'updateSetting'])->middleware('permission:performance.settings.manage');
+    });
+    Route::prefix('qa')->middleware('permission:qa.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminQaController::class, 'dashboard']);
+        Route::get('/test-runs', [AdminQaController::class, 'testRuns'])->middleware('permission:qa.test_results.view');
+        Route::get('/test-results', [AdminQaController::class, 'testRuns'])->middleware('permission:qa.test_results.view');
+        Route::get('/coverage', [AdminQaController::class, 'coverage'])->middleware('permission:qa.coverage.view');
+        Route::get('/bugs', [AdminQaController::class, 'bugs'])->middleware('permission:qa.bugs.view');
+        Route::get('/reports', [AdminQaController::class, 'reports'])->middleware('permission:qa.reports.view');
+        Route::get('/release-readiness', [AdminQaController::class, 'releaseReadiness'])->middleware('permission:qa.release_readiness.view');
+        Route::get('/settings', [AdminQaController::class, 'settings'])->middleware('permission:qa.settings.manage');
     });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);

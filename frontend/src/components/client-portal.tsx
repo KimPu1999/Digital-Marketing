@@ -36,7 +36,7 @@ function DashboardView({ data }: { data: Dashboard }) {
 }
 
 function CollectionView({ title, data }: { title: string; data: unknown }) {
-  const rows = Array.isArray(data) ? data : ((data as { data?: unknown[] })?.data ?? []); const normalized = rows as Row[];
+  const rows = Array.isArray(data) ? data : (Array.isArray((data as { data?: unknown })?.data) ? (data as { data: unknown[] }).data : []); const normalized = rows as Row[];
   return <><p className="text-xs font-extrabold uppercase tracking-[0.18em] text-emerald-700">Client workspace</p><h1 className="mt-2 text-3xl font-extrabold capitalize tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500">Customer-visible records from your authorized workspace.</p>{normalized.length === 0 ? <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No {title} records are available yet.</div> : <Panel title={`${normalized.length} records`} rows={normalized} columns={Object.keys(normalized[0]).filter((key) => !["created_at", "updated_at", "snapshot"].includes(key)).slice(0, 6)} />}</>;
 }
 
