@@ -1,13 +1,26 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 
 const configuredMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const measurementId = configuredMeasurementId && /^G-[A-Z0-9]+$/i.test(configuredMeasurementId) ? configuredMeasurementId : undefined;
 const consentKey = "northstar.analytics.consent";
 const sentEvents = new Set<string>();
+const consentChangeEvent = "northstar-consent-change";
+
+function subscribeToConsent(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(consentChangeEvent, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(consentChangeEvent, callback);
+  };
+}
+
+function getConsent() { return window.localStorage.getItem(consentKey); }
+function getServerConsent() { return null; }
 
 declare global {
   interface Window {
@@ -29,7 +42,7 @@ export function trackEvent(name: AnalyticsEvent, parameters: Record<string, stri
 
 export function Analytics() {
   const pathname = usePathname();
-  const [consent, setConsent] = useState<string | null>(() => typeof window === "undefined" ? null : window.localStorage.getItem(consentKey));
+  const consent = useSyncExternalStore(subscribeToConsent, getConsent, getServerConsent);
 
   useEffect(() => {
     if (consent !== "accepted" || !measurementId) return;
@@ -39,8 +52,8 @@ export function Analytics() {
   }, [consent, pathname]);
 
   if (!measurementId || consent === "declined") return null;
-  const grant = () => { window.localStorage.setItem(consentKey, "accepted"); setConsent("accepted"); };
-  const decline = () => { window.localStorage.setItem(consentKey, "declined"); setConsent("declined"); };
+  const grant = () => { window.localStorage.setItem(consentKey, "accepted"); window.dispatchEvent(new Event(consentChangeEvent)); };
+  const decline = () => { window.localStorage.setItem(consentKey, "declined"); window.dispatchEvent(new Event(consentChangeEvent)); };
 
   return (
     <>
