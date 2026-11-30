@@ -27,12 +27,21 @@ function httpMessage(status: number, fallback?: string) {
   return fallback ?? `Request failed with ${status}.`;
 }
 
+function canRetryCsrf(path: string, method: string) {
+  return method === "GET" || method === "HEAD" || (method === "POST" && ["/auth/login", "/auth/admin-login", "/auth/customer-login", "/auth/logout"].includes(path));
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const request = () => fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
   let response: Response;
   try {
-    const method = (init.method ?? "GET").toUpperCase();
     if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/sanctum/csrf-cookie") await ensureCsrfCookie(API_ORIGIN);
-    response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
+    response = await request();
+    if (response.status === 419 && canRetryCsrf(path, method)) {
+      await ensureCsrfCookie(API_ORIGIN, true);
+      response = await request();
+    }
   } catch (error) {
     throw unavailableMessage(error);
   }

@@ -7,11 +7,17 @@ const API_ORIGIN = API_URL.replace(/\/api$/, "");
 export type AuthUser = { id: number; name: string; email: string; status?: string; email_verified?: boolean; phone?: string | null; company_name?: string | null; timezone?: string; language?: string; theme?: string; roles?: string[] };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const canRetryCsrf = method === "POST" && ["/auth/login", "/auth/admin-login", "/auth/customer-login", "/auth/logout"].includes(path);
+  const send = () => fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
   let response: Response;
   try {
-    const method = (init.method ?? "GET").toUpperCase();
     if (!["GET", "HEAD", "OPTIONS"].includes(method)) await ensureCsrfCookie(API_ORIGIN);
-    response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
+    response = await send();
+    if (response.status === 419 && canRetryCsrf) {
+      await ensureCsrfCookie(API_ORIGIN, true);
+      response = await send();
+    }
   } catch { throw new Error("The authentication service is unavailable. Start the Laravel server on port 8000 and try again."); }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
