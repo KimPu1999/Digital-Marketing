@@ -13,7 +13,7 @@ class CrmQuotation extends Model
 
     protected $table = 'crm_quotations';
     protected $guarded = [];
-    protected $casts = ['subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'total' => 'decimal:2', 'valid_until' => 'date'];
+    protected $casts = ['subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'tax_amount' => 'decimal:2', 'total' => 'decimal:2', 'valid_until' => 'date', 'issue_date' => 'date', 'expiry_date' => 'date', 'approved_at' => 'datetime', 'sent_at' => 'datetime', 'accepted_at' => 'datetime', 'rejected_at' => 'datetime'];
 
     public function client(): BelongsTo { return $this->belongsTo(Client::class); }
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
