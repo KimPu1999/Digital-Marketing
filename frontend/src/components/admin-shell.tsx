@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { adminLogout, useCurrentAdmin } from "@/lib/admin-api";
 
 type NavigationItem = { label: string; href: string; icon: string; group: string };
-const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read" };
+const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read", "Project dashboard": "projects.read", "All projects": "projects.read", "Task board": "projects.read", "Project templates": "projects.read", Timesheets: "projects.read", "Project reports": "projects.read" };
 
 const navigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", icon: "⌂", group: "Workspace" },
@@ -32,6 +32,12 @@ const navigation: NavigationItem[] = [
   { label: "CRM settings", href: "/admin/crm/settings", icon: "⚙", group: "CRM" },
   { label: "Segments", href: "/admin/crm/segments", icon: "◌", group: "CRM" },
   { label: "Leads & inquiries", href: "/admin/leads", icon: "↗", group: "Workspace" },
+  { label: "Project dashboard", href: "/admin/projects", icon: "▣", group: "Delivery" },
+  { label: "All projects", href: "/admin/projects/all", icon: "▦", group: "Delivery" },
+  { label: "Task board", href: "/admin/projects/tasks", icon: "☷", group: "Delivery" },
+  { label: "Project templates", href: "/admin/projects/templates", icon: "◇", group: "Delivery" },
+  { label: "Timesheets", href: "/admin/projects/timesheets", icon: "◷", group: "Delivery" },
+  { label: "Project reports", href: "/admin/projects/reports", icon: "▥", group: "Delivery" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },
