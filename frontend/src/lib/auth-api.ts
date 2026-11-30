@@ -1,13 +1,13 @@
 "use client";
 
 import { csrfHeaders, ensureCsrfCookie } from "@/lib/csrf";
-
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api").replace(/\/$/, "");
-const API_ORIGIN = API_URL.replace(/\/api$/, "");
+import { apiOrigin, apiUrl } from "@/lib/api-config";
 export type AuthUser = { id: number; name: string; email: string; status?: string; email_verified?: boolean; phone?: string | null; company_name?: string | null; timezone?: string; language?: string; theme?: string; roles?: string[] };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
+  const API_URL = apiUrl();
+  const API_ORIGIN = apiOrigin();
   const canRetryCsrf = method === "POST" && ["/auth/login", "/auth/admin-login", "/auth/customer-login", "/auth/logout"].includes(path);
   const send = () => fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
   let response: Response;

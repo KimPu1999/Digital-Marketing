@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { csrfHeaders, ensureCsrfCookie } from "@/lib/csrf";
-
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api").replace(/\/$/, "");
-const API_ORIGIN = API_URL.replace(/\/api$/, "");
+import { apiOrigin, apiUrl } from "@/lib/api-config";
 
 export type ApiPagination<T> = { data: T[]; meta?: { current_page: number; last_page: number; total: number; per_page: number } };
 export type AdminUser = { id: number; name: string; email: string; roles?: string[] };
@@ -33,6 +31,8 @@ function canRetryCsrf(path: string, method: string) {
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
+  const API_URL = apiUrl();
+  const API_ORIGIN = apiOrigin();
   const request = () => fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
   let response: Response;
   try {
@@ -52,7 +52,7 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export async function csrfCookie() {
   try {
-    await ensureCsrfCookie(API_ORIGIN);
+    await ensureCsrfCookie(apiOrigin());
   } catch (error) {
     throw unavailableMessage(error);
   }
@@ -76,6 +76,6 @@ export function useCurrentAdmin(enabled = true): AdminState<AdminUser | null> & 
 
 export async function adminGet<T>(path: string) { return apiRequest<T>(path); }
 export async function adminMutate<T>(path: string, method: string, body?: unknown) { return apiRequest<T>(path, { method, body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body) }); }
-export async function adminDownload(path: string) { const response = await fetch(API_URL + path, { credentials: "include", headers: { Accept: "text/csv" } }); if (!response.ok) throw new Error("Download failed with " + response.status + "."); return response.blob(); }
+export async function adminDownload(path: string) { const response = await fetch(apiUrl() + path, { credentials: "include", headers: { Accept: "text/csv" } }); if (!response.ok) throw new Error("Download failed with " + response.status + "."); return response.blob(); }
 
 export const adminApi = { get: adminGet, mutate: adminMutate };
