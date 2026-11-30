@@ -85,7 +85,33 @@ final class PermissionRegistry
             'qa.settings.manage' => 'Manage QA settings',
         ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $legacy + $definitions;
+        $aiPermissions = [
+            'ai.dashboard.view' => 'View AI dashboard',
+            'ai.assistant.use' => 'Use AI assistant',
+            'ai.conversations.view' => 'View AI conversations',
+            'ai.content.generate' => 'Generate AI content',
+            'ai.content.manage' => 'Manage AI content drafts',
+            'ai.seo.use' => 'Use AI SEO assistant',
+            'ai.marketing.use' => 'Use AI marketing tools',
+            'ai.images.generate' => 'Generate AI images',
+            'ai.reports.generate' => 'Generate AI reports',
+            'ai.knowledge.view' => 'View AI knowledge bases',
+            'ai.knowledge.manage' => 'Manage AI knowledge bases',
+            'ai.prompts.manage' => 'Manage AI prompt templates',
+            'ai.agents.view' => 'View AI agents',
+            'ai.agents.manage' => 'Manage AI agents',
+            'ai.agents.execute' => 'Execute AI agents',
+            'ai.approvals.review' => 'Review AI approvals',
+            'ai.providers.manage' => 'Manage AI providers',
+            'ai.models.manage' => 'Manage AI models',
+            'ai.usage.view' => 'View AI usage',
+            'ai.budgets.manage' => 'Manage AI budgets',
+            'ai.evaluations.manage' => 'Manage AI evaluations',
+            'ai.audit_logs.view' => 'View AI audit logs',
+            'ai.settings.manage' => 'Manage AI settings',
+        ];
+
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
@@ -104,6 +130,7 @@ final class PermissionRegistry
             'security-manager' => ['name' => 'Security Manager', 'permissions' => ['security.dashboard.view', 'security.events.read', 'security.alerts.manage', 'security.incidents.manage', 'security.users.manage', 'security.roles.manage', 'security.sessions.manage', 'security.invitations.manage', 'security.mfa.manage', 'security.assessments.manage', 'security.findings.manage', 'security.backups.read', 'security.backups.manage', 'security.policies.manage', 'security.settings.manage', 'security.audit.read']],
             'performance-manager' => ['name' => 'Performance Manager', 'permissions' => ['performance.dashboard.view', 'performance.application.view', 'performance.database.view', 'performance.slow_queries.view', 'performance.cache.view', 'performance.cache.manage', 'performance.queues.view', 'performance.queues.retry', 'performance.scheduler.view', 'performance.health.view', 'performance.alerts.manage', 'performance.benchmarks.view', 'performance.reports.export', 'performance.settings.manage']],
             'qa-manager' => ['name' => 'QA Manager', 'permissions' => ['qa.dashboard.view', 'qa.test_results.view', 'qa.coverage.view', 'qa.bugs.view', 'qa.bugs.manage', 'qa.reports.view', 'qa.reports.export', 'qa.release_readiness.view', 'qa.release_readiness.approve', 'qa.settings.manage']],
+            'ai-manager' => ['name' => 'AI Manager', 'permissions' => ['ai.dashboard.view', 'ai.assistant.use', 'ai.conversations.view', 'ai.content.generate', 'ai.content.manage', 'ai.seo.use', 'ai.marketing.use', 'ai.images.generate', 'ai.reports.generate', 'ai.knowledge.view', 'ai.knowledge.manage', 'ai.prompts.manage', 'ai.agents.view', 'ai.agents.manage', 'ai.agents.execute', 'ai.approvals.review', 'ai.providers.manage', 'ai.models.manage', 'ai.usage.view', 'ai.budgets.manage', 'ai.evaluations.manage', 'ai.audit_logs.view', 'ai.settings.manage']],
             'billing-administrator' => ['name' => 'Billing Administrator', 'permissions' => ['finance.dashboard.read', 'finance.pricing.manage', 'finance.packages.read', 'finance.packages.manage', 'finance.quotations.read', 'finance.quotations.create', 'finance.quotations.approve', 'finance.quotations.manage', 'finance.contracts.read', 'finance.contracts.create', 'finance.orders.read', 'finance.orders.create', 'finance.invoices.read', 'finance.invoices.create', 'finance.invoices.issue', 'finance.payments.read', 'finance.payments.create', 'finance.payment_methods.manage', 'finance.receipts.read', 'finance.subscriptions.read', 'finance.subscriptions.manage', 'finance.discounts.manage', 'finance.reports.read']],
             'payment-reviewer' => ['name' => 'Payment Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.payments.read', 'finance.payments.confirm', 'finance.payments.allocate', 'finance.payment_proofs.read', 'finance.payment_proofs.verify', 'finance.receipts.read', 'finance.refunds.read']],
             'expense-reviewer' => ['name' => 'Expense Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.expenses.read', 'finance.expenses.create', 'finance.expenses.approve', 'finance.vendors.manage', 'finance.reports.read']],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminAuditLogController;
+use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCrmController;
@@ -359,6 +360,36 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/reports', [AdminQaController::class, 'reports'])->middleware('permission:qa.reports.view');
         Route::get('/release-readiness', [AdminQaController::class, 'releaseReadiness'])->middleware('permission:qa.release_readiness.view');
         Route::get('/settings', [AdminQaController::class, 'settings'])->middleware('permission:qa.settings.manage');
+    });
+    Route::prefix('ai')->group(function () {
+        Route::get('/dashboard', [AdminAiController::class, 'dashboard'])->middleware('permission:ai.dashboard.view');
+        Route::get('/providers', [AdminAiController::class, 'providers'])->middleware('permission:ai.providers.manage');
+        Route::post('/providers', [AdminAiController::class, 'storeProvider'])->middleware('permission:ai.providers.manage');
+        Route::post('/providers/{provider}/verify', [AdminAiController::class, 'verifyProvider'])->middleware('permission:ai.providers.manage')->whereNumber('provider');
+        Route::get('/models', [AdminAiController::class, 'models'])->middleware('permission:ai.models.manage');
+        Route::post('/models', [AdminAiController::class, 'storeModel'])->middleware('permission:ai.models.manage');
+        Route::get('/conversations', [AdminAiController::class, 'conversations'])->middleware('permission:ai.conversations.view');
+        Route::post('/conversations', [AdminAiController::class, 'storeConversation'])->middleware('permission:ai.assistant.use');
+        Route::get('/conversations/{conversation}', [AdminAiController::class, 'showConversation'])->middleware('permission:ai.conversations.view')->whereNumber('conversation');
+        Route::post('/conversations/{conversation}/archive', [AdminAiController::class, 'archiveConversation'])->middleware('permission:ai.assistant.use')->whereNumber('conversation');
+        Route::delete('/conversations/{conversation}', [AdminAiController::class, 'deleteConversation'])->middleware('permission:ai.assistant.use')->whereNumber('conversation');
+        Route::post('/chat', [AdminAiController::class, 'chat'])->middleware(['permission:ai.assistant.use', 'throttle:admin-login']);
+        Route::post('/chat/stream', [AdminAiController::class, 'chatStream'])->middleware(['permission:ai.assistant.use', 'throttle:admin-login']);
+        Route::post('/generate', [AdminAiController::class, 'generate'])->middleware(['permission:ai.content.generate', 'throttle:admin-login']);
+        Route::get('/brand-profiles', [AdminAiController::class, 'brandProfiles'])->middleware('permission:ai.content.generate');
+        Route::post('/brand-profiles', [AdminAiController::class, 'storeBrandProfile'])->middleware('permission:ai.content.manage');
+        Route::get('/knowledge-bases', [AdminAiController::class, 'knowledgeBases'])->middleware('permission:ai.knowledge.view');
+        Route::post('/knowledge-bases', [AdminAiController::class, 'storeKnowledgeBase'])->middleware('permission:ai.knowledge.manage');
+        Route::get('/knowledge-bases/{knowledgeBase}/documents', [AdminAiController::class, 'documents'])->middleware('permission:ai.knowledge.view')->whereNumber('knowledgeBase');
+        Route::post('/knowledge-bases/{knowledgeBase}/documents', [AdminAiController::class, 'uploadDocument'])->middleware('permission:ai.knowledge.manage')->whereNumber('knowledgeBase');
+        Route::get('/knowledge-bases/{knowledgeBase}/search', [AdminAiController::class, 'searchKnowledge'])->middleware('permission:ai.knowledge.view')->whereNumber('knowledgeBase');
+        Route::get('/approvals', [AdminAiController::class, 'approvals'])->middleware('permission:ai.approvals.review');
+        Route::post('/approvals', [AdminAiController::class, 'requestApproval'])->middleware('permission:ai.content.manage');
+        Route::post('/approvals/{approval}/decision', [AdminAiController::class, 'decideApproval'])->middleware('permission:ai.approvals.review')->whereNumber('approval');
+        Route::get('/usage', [AdminAiController::class, 'usage'])->middleware('permission:ai.usage.view');
+        Route::post('/feedback', [AdminAiController::class, 'feedback'])->middleware('permission:ai.assistant.use');
+        Route::get('/settings', [AdminAiController::class, 'settings'])->middleware('permission:ai.settings.manage');
+        Route::put('/settings', [AdminAiController::class, 'updateSetting'])->middleware('permission:ai.settings.manage');
     });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);
