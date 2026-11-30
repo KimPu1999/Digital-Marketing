@@ -7,6 +7,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 final class OpenAiProvider implements AiProviderContract
 {
@@ -82,6 +83,7 @@ final class OpenAiProvider implements AiProviderContract
 
         try {
             $response = $this->client($this->streamTimeout)
+                ->withHeaders(['Accept' => 'text/event-stream'])
                 ->withOptions(['stream' => true, 'read_timeout' => $this->streamReadTimeout])
                 ->post(rtrim($this->baseUrl, '/').'/responses', [
                     'model' => $model,
@@ -89,7 +91,7 @@ final class OpenAiProvider implements AiProviderContract
                     'stream' => true,
                     'max_output_tokens' => $options['max_output_tokens'] ?? config('ai.limits.max_output_tokens'),
                 ]);
-        } catch (ConnectionException $exception) {
+        } catch (Throwable $exception) {
             yield ['type' => 'error', 'error' => 'The AI provider stream could not be opened: '.$exception->getMessage()];
 
             return;
@@ -152,7 +154,7 @@ final class OpenAiProvider implements AiProviderContract
                     $completed = true;
                 }
             }
-        } catch (ConnectionException $exception) {
+        } catch (Throwable $exception) {
             yield ['type' => 'error', 'error' => 'The AI provider stream disconnected while reading: '.$exception->getMessage()];
 
             return;
