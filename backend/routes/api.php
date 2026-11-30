@@ -235,8 +235,14 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     Route::delete('/media/{media}', [AdminMediaController::class, 'destroy'])->middleware('permission:media.manage');
     Route::get('/users', [AdminUserController::class, 'index'])->middleware('permission:users.manage');
     Route::get('/roles', [AdminUserController::class, 'roles'])->middleware('permission:users.manage');
+    Route::get('/permissions', [AdminUserController::class, 'permissions'])->middleware('permission:roles.manage');
+    Route::post('/roles', [AdminUserController::class, 'storeRole'])->middleware('permission:roles.manage');
+    Route::put('/roles/{role}', [AdminUserController::class, 'updateRole'])->middleware('permission:roles.manage')->whereNumber('role');
+    Route::delete('/roles/{role}', [AdminUserController::class, 'destroyRole'])->middleware('permission:roles.manage')->whereNumber('role');
+    Route::get('/roles/{role}/history', [AdminUserController::class, 'roleHistory'])->middleware('permission:audit.read')->whereNumber('role');
     Route::post('/users', [AdminUserController::class, 'store'])->middleware('permission:users.manage');
     Route::put('/users/{user}', [AdminUserController::class, 'update'])->middleware('permission:users.manage');
+    Route::get('/users/{user}/effective-permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('permission:users.manage')->whereNumber('user');
     Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->middleware('permission:users.manage');
     Route::get('/audit-logs', AdminAuditLogController::class)->middleware('permission:audit.read');
     Route::get('/content/{resource}', [AdminContentController::class, 'index']);

@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'status', 'phone', 'company_name', 'timezone', 'language', 'theme', 'last_login_at', 'password_changed_at'])]
@@ -57,6 +57,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isAdministrator(): bool
     {
-        return $this->roles()->whereNotIn('slug', ['customer'])->exists();
+        return $this->roles()->whereNotIn('slug', ['customer'])->whereHas('permissions')->exists();
     }
 }

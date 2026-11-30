@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { adminLogout, useCurrentAdmin } from "@/lib/admin-api";
 
 type NavigationItem = { label: string; href: string; icon: string; group: string };
-const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read", "Project dashboard": "projects.read", "All projects": "projects.read", "Task board": "projects.read", "Project templates": "projects.read", Timesheets: "projects.read", "Project reports": "projects.read", "Marketing overview": "marketing.read", "Marketing campaigns": "marketing.read", "Marketing calendar": "marketing.read", "Marketing SEO": "marketing.read", "Marketing social": "marketing.read", "Marketing advertising": "marketing.read", "Marketing content": "marketing.read", "Marketing email": "marketing.read", "Marketing automation": "marketing.read", "Marketing analytics": "marketing.read", "Marketing reports": "marketing.read", "Marketing integrations": "marketing.read", "Marketing settings": "marketing.settings.read" };
+const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read", "Project dashboard": "projects.read", "All projects": "projects.read", "Task board": "projects.read", "Project templates": "projects.read", Timesheets: "projects.read", "Project reports": "projects.read", "Marketing overview": "marketing.read", "Marketing campaigns": "marketing.read", "Marketing calendar": "marketing.read", "Marketing SEO": "marketing.read", "Marketing social": "marketing.read", "Marketing advertising": "marketing.read", "Marketing content": "marketing.read", "Marketing email": "marketing.read", "Marketing automation": "marketing.read", "Marketing analytics": "marketing.read", "Marketing reports": "marketing.read", "Marketing integrations": "marketing.read", "Marketing settings": "marketing.settings.read", "Pages & builder": "pages.read", Services: "services.read", "Pricing & packages": "packages.read", "Portfolio & case studies": "portfolio.read", "Blog management": "blog.read", "Blog categories": "blog.read", Testimonials: "testimonials.manage", "FAQ management": "faqs.read", "Media library": "media.manage", "Header & navigation": "navigation.manage", "Roles & permissions": "roles.manage", "User management": "users.manage", "General settings": "settings.manage", "Audit logs": "audit.read" };
 
 const navigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", icon: "⌂", group: "Workspace" },
@@ -91,8 +91,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const admin = useCurrentAdmin(!login);
 
   useEffect(() => {
-    if (!login && !admin.loading && admin.error) router.replace("/admin/login");
-  }, [admin.error, admin.loading, login, router]);
+    if (!login && !admin.loading && (admin.error || (admin.data && !admin.data.roles?.some((role) => role !== "customer")))) router.replace("/admin/login");
+  }, [admin.data, admin.error, admin.loading, login, router]);
 
   useEffect(() => {
     const storedTheme = window.localStorage.getItem("northstar.theme");
@@ -104,7 +104,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (login) return <>{children}</>;
   if (admin.loading) return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">Loading control center…</div>;
-  if (admin.error || !admin.data) return <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-center text-sm font-semibold text-slate-500">Unable to load the control center. Please sign in again.</div>;
+  if (admin.error || !admin.data || !admin.data.roles?.some((role) => role !== "customer")) return <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-center text-sm font-semibold text-slate-500">This account is not authorized for the administrator workspace.</div>;
 
   const active = navigation.find((item) => item.href === pathname) ?? navigation.find((item) => pathname.startsWith(`${item.href}/`));
   const permissions = new Set(admin.data.permissions ?? []);

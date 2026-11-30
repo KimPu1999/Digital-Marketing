@@ -7,7 +7,10 @@ use Illuminate\Validation\Rule;
 
 class AdminUserRequest extends FormRequest
 {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return true;
+    }
 
     public function rules(): array
     {
@@ -19,7 +22,7 @@ class AdminUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'password' => [$userId ? 'nullable' : 'required', 'string', 'min:12', 'confirmed'],
             'role_ids' => ['required', 'array', 'min:1'],
-            'role_ids.*' => ['integer', 'exists:roles,id'],
+            'role_ids.*' => ['integer', 'distinct', 'exists:roles,id'],
             'status' => ['sometimes', Rule::in(['active', 'suspended', 'archived'])],
         ];
     }

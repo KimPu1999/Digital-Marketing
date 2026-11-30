@@ -6,7 +6,7 @@ import { BarChart3, Download, FileUp, Plus, RefreshCw, Search, Users, X } from "
 import { adminDownload, adminGet, adminMutate } from "@/lib/admin-api";
 
 type Row = Record<string, unknown>;
-type Page<T> = { data: T[]; meta?: { total?: number; current_page?: number; last_page?: number } };
+type ListResponse<T> = { data: T[] | { data: T[]; meta?: { total?: number; current_page?: number; last_page?: number } } };
 type DashboardFilters = { from: string; to: string; assigned_to: string; source: string; pipeline_id: string; currency: string };
 const emptyDashboardFilters: DashboardFilters = { from: "", to: "", assigned_to: "", source: "", pipeline_id: "", currency: "" };
 const labels: Record<string, string> = { clients: "Clients", companies: "Companies", contacts: "Contacts", leads: "Leads", inquiries: "Contact inquiries", deals: "Deals", quotations: "Quotation drafts", "lead-scoring": "Lead scoring rules", "lead-sources": "Lead sources", "follow-ups": "Follow-ups", calendar: "CRM calendar", activities: "Activities", communications: "Communications", notes: "Notes", consultations: "Consultations", tags: "Tags", reports: "Reports", settings: "CRM settings", segments: "Segments" };
@@ -16,12 +16,16 @@ const card = "rounded-2xl border border-slate-200 bg-white";
 const input = "h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100";
 function titleCase(value: string) { return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()); }
 function value(row: Row, key: string) { const item = row[key]; return item === null || item === undefined || item === "" ? "—" : String(item); }
+function listRows<T>(response: ListResponse<T>): T[] {
+  if (Array.isArray(response.data)) return response.data;
+  return Array.isArray(response.data?.data) ? response.data.data : [];
+}
 
 export function CrmPage({ view = "dashboard" }: { view?: string }) {
   const router = useRouter();
   const [dashboard, setDashboard] = useState<Row | null>(null); const [rows, setRows] = useState<Row[]>([]); const [pipelines, setPipelines] = useState<Row[]>([]); const [query, setQuery] = useState(""); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [dialog, setDialog] = useState(false); const [detail, setDetail] = useState<Row | null>(null); const [notice, setNotice] = useState<string | null>(null); const [dashboardFilters, setDashboardFilters] = useState<DashboardFilters>(emptyDashboardFilters); const [dashboardDraft, setDashboardDraft] = useState<DashboardFilters>(emptyDashboardFilters);
   const isDashboard = view === "dashboard"; const isReport = view === "reports"; const isQuotation = view === "quotations"; const isSettings = view === "settings"; const isSegments = view === "segments";
-  const load = useCallback(async () => { setLoading(true); setError(null); try { if (isDashboard) { const params = new URLSearchParams(Object.entries(dashboardFilters).filter(([, item]) => item)); const response = await adminGet<{ data: Row }>(`/admin/crm/dashboard${params.toString() ? `?${params.toString()}` : ""}`); setDashboard(response.data); } else if (isReport) { const response = await adminGet<{ data: Row }>("/admin/crm/reports"); setDashboard(response.data); } else { const response = await adminGet<Page<Row> | { data: Row[] }>(`/admin/crm/${view}?search=${encodeURIComponent(query)}`); setRows(response.data); } } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load CRM data."); } finally { setLoading(false); } }, [dashboardFilters, isDashboard, isReport, query, view]);
+  const load = useCallback(async () => { setLoading(true); setError(null); try { if (isDashboard) { const params = new URLSearchParams(Object.entries(dashboardFilters).filter(([, item]) => item)); const response = await adminGet<{ data: Row }>(`/admin/crm/dashboard${params.toString() ? `?${params.toString()}` : ""}`); setDashboard(response.data); } else if (isReport) { const response = await adminGet<{ data: Row }>("/admin/crm/reports"); setDashboard(response.data); } else { const response = await adminGet<ListResponse<Row>>(`/admin/crm/${view}?search=${encodeURIComponent(query)}`); setRows(listRows(response)); } } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load CRM data."); } finally { setLoading(false); } }, [dashboardFilters, isDashboard, isReport, query, view]);
   // This effect synchronizes the page with remote CRM data whenever its route changes.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); if (view === "deals" || view === "dashboard") void adminGet<{ data: Row[] }>("/admin/crm/pipelines").then((response) => setPipelines(response.data)).catch(() => setPipelines([])); }, [load, view]);

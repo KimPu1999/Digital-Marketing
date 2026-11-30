@@ -26,7 +26,7 @@ function httpMessage(status: number, fallback?: string) {
 }
 
 function canRetryCsrf(path: string, method: string) {
-  return method === "GET" || method === "HEAD" || (method === "POST" && ["/auth/login", "/auth/admin-login", "/auth/customer-login", "/auth/logout"].includes(path));
+  return !["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/sanctum/csrf-cookie";
 }
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
