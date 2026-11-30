@@ -39,4 +39,8 @@ return [
         'notification_email' => env('AGENCY_NOTIFICATION_EMAIL', env('MAIL_FROM_ADDRESS')),
     ],
 
+    'marketing_webhooks' => [
+        'secret' => env('MARKETING_WEBHOOK_SECRET'),
+    ],
+
 ];

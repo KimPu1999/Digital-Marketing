@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { adminLogout, useCurrentAdmin } from "@/lib/admin-api";
 
 type NavigationItem = { label: string; href: string; icon: string; group: string };
-const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read", "Project dashboard": "projects.read", "All projects": "projects.read", "Task board": "projects.read", "Project templates": "projects.read", Timesheets: "projects.read", "Project reports": "projects.read" };
+const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read", "Project dashboard": "projects.read", "All projects": "projects.read", "Task board": "projects.read", "Project templates": "projects.read", Timesheets: "projects.read", "Project reports": "projects.read", "Marketing overview": "marketing.read", "Marketing campaigns": "marketing.read", "Marketing calendar": "marketing.read", "Marketing SEO": "marketing.read", "Marketing social": "marketing.read", "Marketing advertising": "marketing.read", "Marketing content": "marketing.read", "Marketing email": "marketing.read", "Marketing automation": "marketing.read", "Marketing analytics": "marketing.read", "Marketing reports": "marketing.read", "Marketing integrations": "marketing.read", "Marketing settings": "marketing.settings.read" };
 
 const navigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", icon: "⌂", group: "Workspace" },
@@ -38,6 +38,19 @@ const navigation: NavigationItem[] = [
   { label: "Project templates", href: "/admin/projects/templates", icon: "◇", group: "Delivery" },
   { label: "Timesheets", href: "/admin/projects/timesheets", icon: "◷", group: "Delivery" },
   { label: "Project reports", href: "/admin/projects/reports", icon: "▥", group: "Delivery" },
+  { label: "Marketing overview", href: "/admin/marketing", icon: "✦", group: "Marketing" },
+  { label: "Marketing campaigns", href: "/admin/marketing/campaigns", icon: "▣", group: "Marketing" },
+  { label: "Marketing calendar", href: "/admin/marketing/calendar", icon: "□", group: "Marketing" },
+  { label: "Marketing SEO", href: "/admin/marketing/seo", icon: "⌕", group: "Marketing" },
+  { label: "Marketing social", href: "/admin/marketing/social", icon: "◎", group: "Marketing" },
+  { label: "Marketing advertising", href: "/admin/marketing/advertising", icon: "◒", group: "Marketing" },
+  { label: "Marketing content", href: "/admin/marketing/content", icon: "✎", group: "Marketing" },
+  { label: "Marketing email", href: "/admin/marketing/email", icon: "✉", group: "Marketing" },
+  { label: "Marketing automation", href: "/admin/marketing/automation", icon: "⌁", group: "Marketing" },
+  { label: "Marketing analytics", href: "/admin/marketing/analytics", icon: "▥", group: "Marketing" },
+  { label: "Marketing reports", href: "/admin/marketing/reports", icon: "▤", group: "Marketing" },
+  { label: "Marketing integrations", href: "/admin/marketing/integrations", icon: "↔", group: "Marketing" },
+  { label: "Marketing settings", href: "/admin/marketing/settings", icon: "⚙", group: "Marketing" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },
