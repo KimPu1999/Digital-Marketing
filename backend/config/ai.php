@@ -10,6 +10,8 @@ return [
         'embedding_model' => env('OPENAI_EMBEDDING_MODEL'),
         'timeout' => (int) env('OPENAI_TIMEOUT', 30),
         'connect_timeout' => (int) env('OPENAI_CONNECT_TIMEOUT', 10),
+        'stream_timeout' => (int) env('OPENAI_STREAM_TIMEOUT', 180),
+        'stream_read_timeout' => (int) env('OPENAI_STREAM_READ_TIMEOUT', 60),
     ],
     'limits' => [
         'max_input_chars' => (int) env('AI_MAX_INPUT_CHARS', 20000),

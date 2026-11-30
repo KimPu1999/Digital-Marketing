@@ -101,6 +101,7 @@ final class AiGenerationService
             'metadata' => ['live_provider_verified' => false],
         ]);
         $text = '';
+        $completed = false;
         try {
             foreach ($this->factory->make($providerRecord?->driver)->stream($model, $messages, $options) as $event) {
                 if (($event['type'] ?? null) === 'error') {
@@ -112,12 +113,19 @@ final class AiGenerationService
                     yield ['type' => 'delta', 'delta' => $delta];
                 }
                 if (($event['type'] ?? null) === 'completed' && isset($event['result'])) {
+                    if ($completed) {
+                        continue;
+                    }
+                    $completed = true;
                     $result = $event['result'];
                     $duration = (int) round((microtime(true) - $started) * 1000);
                     $generation->update(['request_id' => $result->requestId ?: $generation->request_id, 'model' => $result->model ?: $model, 'status' => 'completed', 'output' => $result->text ?: $text, 'input_tokens' => $result->inputTokens, 'output_tokens' => $result->outputTokens, 'duration_ms' => $duration, 'metadata' => $result->metadata + ['live_provider_verified' => $result->metadata['provider'] ?? null ? true : false]]);
                     $this->recordUsage($generation, $result->inputTokens, $result->outputTokens, $duration, 'completed');
                     yield ['type' => 'completed', 'generation' => $generation->fresh()];
                 }
+            }
+            if (! $completed) {
+                throw new RuntimeException('The AI provider stream disconnected before completion.');
             }
         } catch (Throwable $exception) {
             $generation->update(['status' => 'failed', 'error_code' => class_basename($exception), 'error_message' => Str::limit($exception->getMessage(), 1000), 'duration_ms' => (int) round((microtime(true) - $started) * 1000)]);

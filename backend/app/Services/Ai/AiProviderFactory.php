@@ -25,6 +25,8 @@ final class AiProviderFactory
             $apiKey,
             (int) config('ai.openai.timeout', 30),
             (int) config('ai.openai.connect_timeout', 10),
+            (int) config('ai.openai.stream_timeout', 180),
+            (int) config('ai.openai.stream_read_timeout', 60),
         );
     }
 }

@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class AdminAiController extends Controller
 {
@@ -170,6 +171,12 @@ class AdminAiController extends Controller
         $messages = $conversation->messages()->latest('id')->limit(20)->get()->reverse()->map(fn (AiMessage $message): array => ['role' => $message->role, 'content' => $message->content])->values()->all();
 
         return response()->stream(function () use ($request, $generations, $conversation, $messages, $data): void {
+            set_time_limit(0);
+            echo ": stream-open\n\n";
+            if (function_exists('ob_flush')) {
+                @ob_flush();
+            }
+            flush();
             try {
                 foreach ($generations->stream($request->user(), 'assistant', $messages, $conversation->client_id, $conversation->id, ['model' => $data['model'] ?? null, 'idempotency_key' => $data['idempotency_key'] ?? null]) as $event) {
                     if (($event['type'] ?? null) === 'completed' && isset($event['generation'])) {
@@ -184,11 +191,15 @@ class AdminAiController extends Controller
                     }
                     flush();
                 }
-            } catch (RuntimeException $exception) {
+            } catch (Throwable $exception) {
                 echo "event: error\n";
                 echo 'data: '.json_encode(['message' => $exception->getMessage()], JSON_THROW_ON_ERROR)."\n\n";
+                if (function_exists('ob_flush')) {
+                    @ob_flush();
+                }
+                flush();
             }
-        }, 200, ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache', 'X-Accel-Buffering' => 'no']);
+        }, 200, ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache, no-transform', 'Connection' => 'keep-alive', 'X-Accel-Buffering' => 'no']);
     }
 
     public function generate(Request $request, AiGenerationService $generations): JsonResponse

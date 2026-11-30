@@ -15,6 +15,8 @@ final class OpenAiProvider implements AiProviderContract
         private readonly string $apiKey,
         private readonly int $timeout = 30,
         private readonly int $connectTimeout = 10,
+        private readonly int $streamTimeout = 180,
+        private readonly int $streamReadTimeout = 60,
     ) {}
 
     public function verify(): array
@@ -78,12 +80,20 @@ final class OpenAiProvider implements AiProviderContract
             return;
         }
 
-        $response = $this->client()->withOptions(['stream' => true])->post(rtrim($this->baseUrl, '/').'/responses', [
-            'model' => $model,
-            'input' => array_values($messages),
-            'stream' => true,
-            'max_output_tokens' => $options['max_output_tokens'] ?? config('ai.limits.max_output_tokens'),
-        ]);
+        try {
+            $response = $this->client($this->streamTimeout)
+                ->withOptions(['stream' => true, 'read_timeout' => $this->streamReadTimeout])
+                ->post(rtrim($this->baseUrl, '/').'/responses', [
+                    'model' => $model,
+                    'input' => array_values($messages),
+                    'stream' => true,
+                    'max_output_tokens' => $options['max_output_tokens'] ?? config('ai.limits.max_output_tokens'),
+                ]);
+        } catch (ConnectionException $exception) {
+            yield ['type' => 'error', 'error' => 'The AI provider stream could not be opened: '.$exception->getMessage()];
+
+            return;
+        }
 
         if (! $response->successful()) {
             yield ['type' => 'error', 'error' => 'OpenAI streaming request failed with HTTP '.$response->status().'.'];
@@ -91,54 +101,95 @@ final class OpenAiProvider implements AiProviderContract
             return;
         }
 
-        $body = $response->toPsrResponse()->getBody();
-        $text = '';
-        $requestId = null;
-        $inputTokens = null;
-        $outputTokens = null;
-        while (! $body->eof()) {
-            $line = trim((string) $body->read(8192));
-            foreach (preg_split('/\r?\n/', $line) ?: [] as $eventLine) {
-                if (! str_starts_with($eventLine, 'data:')) {
-                    continue;
-                }
-                $data = trim(substr($eventLine, 5));
-                if ($data === '[DONE]') {
-                    continue;
-                }
-                $event = json_decode($data, true);
-                if (! is_array($event)) {
-                    continue;
-                }
-                $type = (string) ($event['type'] ?? '');
-                if ($type === 'response.output_text.delta') {
-                    $delta = (string) ($event['delta'] ?? '');
-                    $text .= $delta;
-                    yield ['type' => 'delta', 'delta' => $delta];
-                }
-                if ($type === 'response.completed') {
-                    $payload = $event['response'] ?? [];
-                    $requestId = isset($payload['id']) ? (string) $payload['id'] : null;
-                    $usage = $payload['usage'] ?? [];
-                    $inputTokens = isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : null;
-                    $outputTokens = isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : null;
-                }
-                if ($type === 'error') {
-                    yield ['type' => 'error', 'error' => (string) ($event['error']['message'] ?? 'Provider streaming error.')];
+        try {
+            $body = $response->toPsrResponse()->getBody();
+            $text = '';
+            $requestId = null;
+            $inputTokens = null;
+            $outputTokens = null;
+            $completed = false;
+            $buffer = '';
+            while (! $body->eof()) {
+                $buffer .= (string) $body->read(8192);
+                while (($separator = strpos($buffer, "\n\n")) !== false) {
+                    $block = substr($buffer, 0, $separator);
+                    $buffer = substr($buffer, $separator + 2);
+                    $event = $this->decodeSseBlock($block);
+                    if ($event === null) {
+                        continue;
+                    }
+                    $type = (string) ($event['type'] ?? '');
+                    if ($type === 'response.output_text.delta') {
+                        $delta = (string) ($event['delta'] ?? '');
+                        $text .= $delta;
+                        yield ['type' => 'delta', 'delta' => $delta];
+                    }
+                    if ($type === 'response.completed') {
+                        $payload = is_array($event['response'] ?? null) ? $event['response'] : [];
+                        $requestId = isset($payload['id']) ? (string) $payload['id'] : null;
+                        $usage = is_array($payload['usage'] ?? null) ? $payload['usage'] : [];
+                        $inputTokens = isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : null;
+                        $outputTokens = isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : null;
+                        $completed = true;
+                    }
+                    if (in_array($type, ['error', 'response.failed', 'response.incomplete'], true)) {
+                        $message = $event['error']['message'] ?? $event['response']['error']['message'] ?? $event['response']['incomplete_details']['reason'] ?? 'Provider streaming error.';
+                        yield ['type' => 'error', 'error' => (string) $message];
+
+                        return;
+                    }
                 }
             }
+
+            if (trim($buffer) !== '') {
+                $event = $this->decodeSseBlock($buffer);
+                if (($event['type'] ?? null) === 'response.completed') {
+                    $payload = is_array($event['response'] ?? null) ? $event['response'] : [];
+                    $requestId = isset($payload['id']) ? (string) $payload['id'] : null;
+                    $usage = is_array($payload['usage'] ?? null) ? $payload['usage'] : [];
+                    $inputTokens = isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : null;
+                    $outputTokens = isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : null;
+                    $completed = true;
+                }
+            }
+        } catch (ConnectionException $exception) {
+            yield ['type' => 'error', 'error' => 'The AI provider stream disconnected while reading: '.$exception->getMessage()];
+
+            return;
+        }
+
+        if (! $completed) {
+            yield ['type' => 'error', 'error' => 'The AI provider stream disconnected before completion.'];
+
+            return;
         }
 
         yield ['type' => 'completed', 'result' => new AiProviderResult($text, $requestId, $model, $inputTokens, $outputTokens, ['provider' => 'openai'])];
     }
 
-    private function client(): PendingRequest
+    private function client(?int $timeout = null): PendingRequest
     {
         return Http::withToken($this->apiKey)
             ->acceptJson()
             ->asJson()
-            ->timeout($this->timeout)
+            ->timeout($timeout ?? $this->timeout)
             ->connectTimeout($this->connectTimeout);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function decodeSseBlock(string $block): ?array
+    {
+        $data = collect(preg_split('/\r?\n/', $block) ?: [])
+            ->filter(static fn (string $line): bool => str_starts_with($line, 'data:'))
+            ->map(static fn (string $line): string => ltrim(substr($line, 5)))
+            ->implode("\n");
+        if ($data === '' || $data === '[DONE]') {
+            return null;
+        }
+
+        $event = json_decode($data, true);
+
+        return is_array($event) ? $event : null;
     }
 
     private function extractOutputText(array $output): string

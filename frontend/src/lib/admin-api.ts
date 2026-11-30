@@ -96,6 +96,72 @@ export function useCurrentAdmin(enabled = true): AdminState<AdminUser | null> & 
 
 export async function adminGet<T>(path: string) { return apiRequest<T>(path); }
 export async function adminMutate<T>(path: string, method: string, body?: unknown) { return apiRequest<T>(path, { method, body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body) }); }
+export type AdminStreamEvent = { type?: string; delta?: string; message?: unknown; conversation?: unknown; generation?: unknown };
+export async function adminStream(path: string, body: unknown, onEvent: (event: AdminStreamEvent) => void, signal?: AbortSignal) {
+  const API_URL = apiUrl();
+  const API_ORIGIN = apiOrigin();
+  await ensureCsrfCookie(API_ORIGIN);
+  let response: Response;
+  const request = () => fetch(API_URL + path, {
+    method: "POST",
+    credentials: "include",
+    signal,
+    headers: { Accept: "text/event-stream", "Content-Type": "application/json", ...csrfHeaders() },
+    body: JSON.stringify(body),
+  });
+  try {
+    response = await request();
+  } catch (error) {
+    throw unavailableMessage(error);
+  }
+  if (response.status === 419) {
+    await ensureCsrfCookie(API_ORIGIN, true);
+    response = await request();
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { message?: string };
+    throw new Error(httpMessage(response.status, payload.message));
+  }
+  if (!response.body) throw new Error("The AI stream returned no response body.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let eventName = "message";
+  let dataLines: string[] = [];
+  const dispatch = () => {
+    if (!dataLines.length) return;
+    let payload: AdminStreamEvent;
+    try { payload = JSON.parse(dataLines.join("\n")) as AdminStreamEvent; }
+    catch { throw new Error("The AI stream returned an invalid event."); }
+    onEvent({ ...payload, type: eventName });
+    eventName = "message";
+    dataLines = [];
+  };
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      buffer += decoder.decode(chunk.value ?? new Uint8Array(), { stream: !chunk.done });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line === "") { dispatch(); continue; }
+        if (line.startsWith(":")) continue;
+        if (line.startsWith("event:")) { eventName = line.slice(6).trim() || "message"; continue; }
+        if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+      }
+      if (chunk.done) break;
+    }
+    if (buffer || dataLines.length) {
+      if (buffer.startsWith("data:")) dataLines.push(buffer.slice(5).trimStart());
+      dispatch();
+    }
+  } catch (error) {
+    if (error instanceof Error && !(error instanceof TypeError)) throw error;
+    throw new Error("The AI stream disconnected before completion. Please retry the request.");
+  } finally {
+    reader.releaseLock();
+  }
+}
 export async function adminDownload(path: string) { const response = await fetch(apiUrl() + path, { credentials: "include", headers: { Accept: "text/csv" } }); if (!response.ok) throw new Error("Download failed with " + response.status + "."); return response.blob(); }
 
 export const adminApi = { get: adminGet, mutate: adminMutate };
