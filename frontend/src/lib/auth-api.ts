@@ -3,13 +3,14 @@
 import { csrfHeaders, ensureCsrfCookie } from "@/lib/csrf";
 import { apiOrigin, apiUrl } from "@/lib/api-config";
 export type AuthUser = { id: number; name: string; email: string; status?: string; email_verified?: boolean; phone?: string | null; company_name?: string | null; timezone?: string; language?: string; theme?: string; roles?: string[] };
+let authenticatedUserRequest: Promise<{ data: AuthUser }> | null = null;
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const API_URL = apiUrl();
   const API_ORIGIN = apiOrigin();
   const canRetryCsrf = method === "POST" && ["/auth/login", "/auth/admin-login", "/auth/customer-login", "/auth/logout"].includes(path);
-  const send = () => fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
+  const send = () => { const controller = new AbortController(); const timeout = window.setTimeout(() => controller.abort(), method === "GET" ? 10000 : 20000); return fetch(`${API_URL}${path}`, { ...init, credentials: "include", signal: init.signal ?? controller.signal, headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } }).finally(() => window.clearTimeout(timeout)); };
   let response: Response;
   try {
     if (!["GET", "HEAD", "OPTIONS"].includes(method)) await ensureCsrfCookie(API_ORIGIN);
@@ -30,7 +31,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export async function registerAccount(payload: Record<string, unknown>) { return request<{ data: AuthUser; message: string }>("/auth/register", { method: "POST", body: JSON.stringify(payload) }); }
 export async function customerLogin(email: string, password: string, remember: boolean) { return request<{ data: AuthUser }>("/auth/customer-login", { method: "POST", body: JSON.stringify({ email, password, remember }) }); }
-export async function authMe() { return request<{ data: AuthUser }>("/auth/me"); }
+export function authMe() { if (authenticatedUserRequest) return authenticatedUserRequest; authenticatedUserRequest = request<{ data: AuthUser }>("/auth/me").finally(() => { authenticatedUserRequest = null; }); return authenticatedUserRequest; }
 export async function authLogout() { return request<{ message: string }>("/auth/logout", { method: "POST" }); }
 export async function forgotPassword(email: string) { return request<{ message: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }); }
 export async function resetPassword(payload: Record<string, unknown>) { return request<{ message: string }>("/auth/reset-password", { method: "POST", body: JSON.stringify(payload) }); }

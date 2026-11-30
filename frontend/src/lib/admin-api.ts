@@ -7,6 +7,7 @@ import { apiOrigin, apiUrl } from "@/lib/api-config";
 export type ApiPagination<T> = { data: T[]; meta?: { current_page: number; last_page: number; total: number; per_page: number } };
 export type AdminUser = { id: number; name: string; email: string; roles?: string[]; permissions?: string[] };
 export type AdminState<T> = { data: T; loading: boolean; error: string | null };
+const pendingGetRequests = new Map<string, Promise<unknown>>();
 
 function unavailableMessage(error: unknown): Error {
   if (error instanceof TypeError && error.message.toLowerCase().includes("fetch")) {
@@ -33,21 +34,40 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const API_URL = apiUrl();
   const API_ORIGIN = apiOrigin();
-  const request = () => fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
-  let response: Response;
-  try {
-    if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/sanctum/csrf-cookie") await ensureCsrfCookie(API_ORIGIN);
-    response = await request();
-    if (response.status === 419 && canRetryCsrf(path, method)) {
-      await ensureCsrfCookie(API_ORIGIN, true);
+  const run = async (): Promise<T> => {
+    const request = async () => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), method === "GET" ? 10000 : 20000);
+      try {
+        return await fetch(`${API_URL}${path}`, { ...init, credentials: "include", signal: init.signal ?? controller.signal, headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
+      } finally { window.clearTimeout(timeout); }
+    };
+    let response: Response;
+    try {
+      if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/sanctum/csrf-cookie") await ensureCsrfCookie(API_ORIGIN);
       response = await request();
+      if (response.status === 419 && canRetryCsrf(path, method)) {
+        await ensureCsrfCookie(API_ORIGIN, true);
+        response = await request();
+      }
+      if (["GET", "HEAD"].includes(method) && [408, 425, 429, 500, 502, 503, 504].includes(response.status)) {
+        await new Promise((resolve) => window.setTimeout(resolve, 250));
+        response = await request();
+      }
+    } catch (error) {
+      throw unavailableMessage(error);
     }
-  } catch (error) {
-    throw unavailableMessage(error);
-  }
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(httpMessage(response.status, payload.message ?? payload.error));
-  return payload as T;
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(httpMessage(response.status, payload.message ?? payload.error));
+    return payload as T;
+  };
+  if (!["GET", "HEAD"].includes(method)) return run();
+  const key = `${method}:${API_URL}${path}`;
+  const existing = pendingGetRequests.get(key);
+  if (existing) return existing as Promise<T>;
+  const pending = run();
+  pendingGetRequests.set(key, pending);
+  try { return await pending; } finally { pendingGetRequests.delete(key); }
 }
 
 export async function csrfCookie() {

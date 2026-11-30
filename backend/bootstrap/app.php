@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureSecuritySession;
+use App\Http\Middleware\PerformanceTelemetry;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
         $middleware->statefulApi();
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(PerformanceTelemetry::class);
         $middleware->alias([
             'permission' => EnsurePermission::class,
             'administrator' => EnsureAdministrator::class,

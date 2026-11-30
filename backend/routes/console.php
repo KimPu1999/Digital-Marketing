@@ -9,3 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('crm:mark-overdue-follow-ups')->hourly();
+Schedule::command('performance:evaluate-alerts')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('performance:purge-telemetry')->daily()->withoutOverlapping();

@@ -54,7 +54,24 @@ final class PermissionRegistry
             'security.audit.read' => 'View security audit history',
         ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $legacy + $definitions;
+        $performancePermissions = [
+            'performance.dashboard.view' => 'View performance dashboard',
+            'performance.application.view' => 'View application performance',
+            'performance.database.view' => 'View database performance',
+            'performance.slow_queries.view' => 'View slow queries',
+            'performance.cache.view' => 'View cache performance',
+            'performance.cache.manage' => 'Manage performance cache controls',
+            'performance.queues.view' => 'View queue performance',
+            'performance.queues.retry' => 'Retry eligible failed jobs',
+            'performance.scheduler.view' => 'View scheduler performance',
+            'performance.health.view' => 'View detailed service health',
+            'performance.alerts.manage' => 'Manage performance alerts',
+            'performance.benchmarks.view' => 'View performance benchmarks',
+            'performance.reports.export' => 'Export performance reports',
+            'performance.settings.manage' => 'Manage performance settings',
+        ];
+
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
@@ -71,6 +88,7 @@ final class PermissionRegistry
             'finance-manager' => ['name' => 'Finance Manager', 'permissions' => array_keys(array_filter(self::definitions(), fn ($label, $key) => str_starts_with($key, 'finance.') || in_array($key, ['analytics.dashboard.view', 'analytics.finance.view', 'analytics.subscriptions.view'], true), ARRAY_FILTER_USE_BOTH))],
             'analytics-manager' => ['name' => 'Analytics Manager', 'permissions' => ['analytics.dashboard.view', 'analytics.business.view', 'analytics.website.view', 'analytics.customers.view', 'analytics.sales.view', 'analytics.projects.view', 'analytics.team.view', 'analytics.marketing.view', 'analytics.finance.view', 'analytics.subscriptions.view', 'analytics.support.view', 'analytics.kpis.manage', 'analytics.dashboards.create', 'analytics.dashboards.manage', 'analytics.reports.create', 'analytics.reports.generate', 'analytics.reports.export', 'analytics.reports.approve', 'analytics.reports.publish', 'analytics.schedules.manage', 'analytics.sources.manage', 'analytics.synchronization.manage', 'analytics.data_quality.view', 'analytics.alerts.manage']],
             'security-manager' => ['name' => 'Security Manager', 'permissions' => ['security.dashboard.view', 'security.events.read', 'security.alerts.manage', 'security.incidents.manage', 'security.users.manage', 'security.roles.manage', 'security.sessions.manage', 'security.invitations.manage', 'security.mfa.manage', 'security.assessments.manage', 'security.findings.manage', 'security.backups.read', 'security.backups.manage', 'security.policies.manage', 'security.settings.manage', 'security.audit.read']],
+            'performance-manager' => ['name' => 'Performance Manager', 'permissions' => ['performance.dashboard.view', 'performance.application.view', 'performance.database.view', 'performance.slow_queries.view', 'performance.cache.view', 'performance.cache.manage', 'performance.queues.view', 'performance.queues.retry', 'performance.scheduler.view', 'performance.health.view', 'performance.alerts.manage', 'performance.benchmarks.view', 'performance.reports.export', 'performance.settings.manage']],
             'billing-administrator' => ['name' => 'Billing Administrator', 'permissions' => ['finance.dashboard.read', 'finance.pricing.manage', 'finance.packages.read', 'finance.packages.manage', 'finance.quotations.read', 'finance.quotations.create', 'finance.quotations.approve', 'finance.quotations.manage', 'finance.contracts.read', 'finance.contracts.create', 'finance.orders.read', 'finance.orders.create', 'finance.invoices.read', 'finance.invoices.create', 'finance.invoices.issue', 'finance.payments.read', 'finance.payments.create', 'finance.payment_methods.manage', 'finance.receipts.read', 'finance.subscriptions.read', 'finance.subscriptions.manage', 'finance.discounts.manage', 'finance.reports.read']],
             'payment-reviewer' => ['name' => 'Payment Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.payments.read', 'finance.payments.confirm', 'finance.payments.allocate', 'finance.payment_proofs.read', 'finance.payment_proofs.verify', 'finance.receipts.read', 'finance.refunds.read']],
             'expense-reviewer' => ['name' => 'Expense Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.expenses.read', 'finance.expenses.create', 'finance.expenses.approve', 'finance.vendors.manage', 'finance.reports.read']],

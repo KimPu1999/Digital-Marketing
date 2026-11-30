@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\AdminMarketingController;
 use App\Http\Controllers\Api\AdminMediaController;
 use App\Http\Controllers\Api\AdminNavigationController;
 use App\Http\Controllers\Api\AdminPageController;
+use App\Http\Controllers\Api\AdminPerformanceController;
 use App\Http\Controllers\Api\AdminProjectController;
 use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSettingsController;
@@ -29,6 +30,8 @@ Route::get('/health', static fn () => response()->json([
     'status' => 'ok',
     'service' => 'northstar-digital-api',
 ]));
+
+Route::post('/performance/web-vitals', [AdminPerformanceController::class, 'recordWebVitals'])->middleware('throttle:performance-web-vitals');
 
 Route::prefix('content')->group(function () {
     Route::get('/settings/seo', [PublicSettingsController::class, 'seo']);
@@ -326,6 +329,25 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/sources', [AdminBusinessIntelligenceController::class, 'sources'])->middleware('permission:analytics.sources.manage');
         Route::get('/data-quality', [AdminBusinessIntelligenceController::class, 'quality'])->middleware('permission:analytics.data_quality.view');
         Route::get('/{section}', [AdminBusinessIntelligenceController::class, 'section'])->where('section', 'business|website|customers|leads|sales|funnels|projects|tasks|team|marketing|seo|social-media|advertising|email|finance|subscriptions|support');
+    });
+    Route::prefix('performance')->middleware('permission:performance.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminPerformanceController::class, 'dashboard']);
+        Route::get('/application', [AdminPerformanceController::class, 'application'])->middleware('permission:performance.application.view');
+        Route::get('/api-metrics', [AdminPerformanceController::class, 'apiMetrics'])->middleware('permission:performance.application.view');
+        Route::get('/database', [AdminPerformanceController::class, 'database'])->middleware('permission:performance.database.view');
+        Route::get('/slow-queries', [AdminPerformanceController::class, 'slowQueries'])->middleware('permission:performance.slow_queries.view');
+        Route::get('/cache', [AdminPerformanceController::class, 'cache'])->middleware('permission:performance.cache.view');
+        Route::get('/queues', [AdminPerformanceController::class, 'queues'])->middleware('permission:performance.queues.view');
+        Route::get('/failed-jobs', [AdminPerformanceController::class, 'failedJobs'])->middleware('permission:performance.queues.view');
+        Route::get('/scheduler', [AdminPerformanceController::class, 'scheduler'])->middleware('permission:performance.scheduler.view');
+        Route::get('/health', [AdminPerformanceController::class, 'health'])->middleware('permission:performance.health.view');
+        Route::get('/web-vitals', [AdminPerformanceController::class, 'webVitals'])->middleware('permission:performance.application.view');
+        Route::get('/benchmarks', [AdminPerformanceController::class, 'benchmarks'])->middleware('permission:performance.benchmarks.view');
+        Route::get('/alerts', [AdminPerformanceController::class, 'alerts'])->middleware('permission:performance.alerts.manage');
+        Route::post('/alerts/rules', [AdminPerformanceController::class, 'storeAlertRule'])->middleware('permission:performance.alerts.manage');
+        Route::patch('/alerts/{event}/acknowledge', [AdminPerformanceController::class, 'acknowledgeAlert'])->middleware('permission:performance.alerts.manage');
+        Route::get('/settings', [AdminPerformanceController::class, 'settings'])->middleware('permission:performance.settings.manage');
+        Route::put('/settings/{key}', [AdminPerformanceController::class, 'updateSetting'])->middleware('permission:performance.settings.manage');
     });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);
