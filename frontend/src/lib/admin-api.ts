@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { csrfHeaders, ensureCsrfCookie } from "@/lib/csrf";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api").replace(/\/$/, "");
 const API_ORIGIN = API_URL.replace(/\/api$/, "");
@@ -16,21 +17,33 @@ function unavailableMessage(error: unknown): Error {
   return error instanceof Error ? error : new Error("The admin request could not be completed.");
 }
 
+function httpMessage(status: number, fallback?: string) {
+  if (status === 401) return "Your administrator session has expired. Please sign in again.";
+  if (status === 403) return "You do not have permission to perform this administrator action.";
+  if (status === 404) return "The requested admin resource was not found.";
+  if (status === 419) return "The security token expired. Refresh the page and try again.";
+  if (status === 422) return fallback ?? "Please check the submitted fields.";
+  if (status >= 500) return "The admin API encountered a server error. Check the Laravel logs.";
+  return fallback ?? `Request failed with ${status}.`;
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) } });
+    const method = (init.method ?? "GET").toUpperCase();
+    if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/sanctum/csrf-cookie") await ensureCsrfCookie(API_ORIGIN);
+    response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
   } catch (error) {
     throw unavailableMessage(error);
   }
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message ?? payload.error ?? `Request failed with ${response.status}.`);
+  if (!response.ok) throw new Error(httpMessage(response.status, payload.message ?? payload.error));
   return payload as T;
 }
 
 export async function csrfCookie() {
   try {
-    await fetch(`${API_ORIGIN}/sanctum/csrf-cookie`, { credentials: "include" });
+    await ensureCsrfCookie(API_ORIGIN);
   } catch (error) {
     throw unavailableMessage(error);
   }

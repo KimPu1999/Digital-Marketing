@@ -50,8 +50,10 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
         return response()->json(['data' => null, 'message' => 'Signed out.']);
     }
 
@@ -120,11 +122,13 @@ class AuthController extends Controller
         $user = $request->user()->load('roles');
         if (! $user->isActive() || ($administrator ? ! $user->isAdministrator() : $user->isAdministrator())) {
             Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
             return response()->json(['message' => 'This account is not authorized for this sign-in area.'], 403);
         }
-        $request->session()->regenerate();
+        if ($request->hasSession()) $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
         return new UserResource($user->fresh()->load('roles'));
     }

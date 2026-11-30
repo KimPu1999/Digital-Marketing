@@ -1,13 +1,24 @@
 "use client";
 
+import { csrfHeaders, ensureCsrfCookie } from "@/lib/csrf";
+
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api").replace(/\/$/, "");
+const API_ORIGIN = API_URL.replace(/\/api$/, "");
 export type AuthUser = { id: number; name: string; email: string; status?: string; email_verified?: boolean; phone?: string | null; company_name?: string | null; timezone?: string; language?: string; theme?: string; roles?: string[] };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
-  try { response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) } }); } catch { throw new Error("The authentication service is unavailable. Start the Laravel server on port 8000 and try again."); }
+  try {
+    const method = (init.method ?? "GET").toUpperCase();
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) await ensureCsrfCookie(API_ORIGIN);
+    response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...csrfHeaders(), ...(init.headers ?? {}) } });
+  } catch { throw new Error("The authentication service is unavailable. Start the Laravel server on port 8000 and try again."); }
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message ?? `Request failed with ${response.status}.`);
+  if (!response.ok) {
+    const status = response.status;
+    const message = status === 401 ? "The email or password is incorrect." : status === 403 ? "This account is not allowed to sign in." : status === 419 ? "The security token expired. Refresh the page and try again." : status === 422 ? payload.message ?? "Please check the submitted fields." : status >= 500 ? "The authentication service encountered a server error." : payload.message ?? `Request failed with ${status}.`;
+    throw new Error(message);
+  }
   return payload as T;
 }
 

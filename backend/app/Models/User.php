@@ -57,6 +57,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isAdministrator(): bool
     {
-        return $this->roles()->whereIn('slug', ['super-admin', 'administrator', 'admin'])->exists();
+        return $this->roles()->whereNotIn('slug', ['customer'])->exists();
     }
 }

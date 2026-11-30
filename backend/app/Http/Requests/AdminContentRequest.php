@@ -7,7 +7,24 @@ use Illuminate\Validation\Rule;
 
 class AdminContentRequest extends FormRequest
 {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        $resource = (string) $this->route('resource');
+        $permission = match ($resource) {
+            'service-categories' => 'services.manage',
+            'services' => 'services.manage',
+            'packages' => 'packages.manage',
+            'portfolio-projects' => 'portfolio.manage',
+            'case-studies' => 'portfolio.manage',
+            'blog-categories' => 'blog.manage',
+            'blog-posts' => 'blog.manage',
+            'testimonials' => 'testimonials.manage',
+            'faqs' => 'faqs.manage',
+            default => null,
+        };
+
+        return $permission !== null && (bool) $this->user()?->hasPermission($permission);
+    }
 
     public function rules(): array
     {
