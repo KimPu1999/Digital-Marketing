@@ -19,13 +19,15 @@ class RolePermissionSeeder extends Seeder
             'testimonials.manage' => 'Manage testimonials', 'content.manage' => 'Manage content',
             'media.manage' => 'Manage media', 'navigation.manage' => 'Manage navigation',
             'leads.read' => 'Read leads', 'leads.manage' => 'Manage leads',
+            'pages.read' => 'Read pages', 'pages.manage' => 'Manage pages', 'pages.publish' => 'Publish pages',
             'users.manage' => 'Manage users', 'settings.manage' => 'Manage site settings', 'audit.read' => 'Read audit logs',
         ];
         $permissionModels = collect($permissions)->mapWithKeys(fn ($name, $slug) => [$slug => Permission::firstOrCreate(['slug' => $slug], ['name' => $name])]);
         $roles = [
             'super-admin' => ['name' => 'Super Admin', 'permissions' => array_keys($permissions)],
-            'content-editor' => ['name' => 'Content Editor', 'permissions' => ['services.read', 'services.manage', 'packages.read', 'packages.manage', 'portfolio.read', 'portfolio.manage', 'blog.read', 'blog.manage', 'faqs.read', 'faqs.manage', 'testimonials.manage', 'media.manage', 'navigation.manage']],
+            'content-editor' => ['name' => 'Content Editor', 'permissions' => ['services.read', 'services.manage', 'packages.read', 'packages.manage', 'portfolio.read', 'portfolio.manage', 'blog.read', 'blog.manage', 'faqs.read', 'faqs.manage', 'testimonials.manage', 'media.manage', 'navigation.manage', 'pages.read', 'pages.manage']],
             'sales-manager' => ['name' => 'Sales Manager', 'permissions' => ['services.read', 'packages.read', 'portfolio.read', 'blog.read', 'faqs.read', 'leads.read', 'leads.manage']],
+            'content-publisher' => ['name' => 'Content Publisher', 'permissions' => ['pages.read', 'pages.manage', 'pages.publish', 'content.manage']],
             'customer' => ['name' => 'Customer', 'permissions' => []],
         ];
         foreach ($roles as $slug => $definition) {

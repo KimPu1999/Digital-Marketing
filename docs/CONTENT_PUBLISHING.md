@@ -1,16 +1,16 @@
-# Content publishing — Phase 02
+# Content publishing — Phase 04
 
 ## Current workflow
 
-Content records use draft/published/archived states where supported. Public controllers filter to published records and detail endpoints reject unpublished content. Admin publish/unpublish mutations set `published_at` for services, packages, portfolio projects, case studies, and blog posts and create audit entries.
+Legacy content records use draft/published/archived states where supported. New pages use draft snapshots and immutable published revisions. Public page delivery reads only `published_revision_id`; saving a draft cannot alter the live revision.
 
 ## Homepage settings
 
-Homepage sections are validated against a fixed registry. The admin API stores enabled state, order, copy, and featured IDs in `site_settings`. Public rendering still needs to consume all of those values before this workflow is production complete.
+Homepage settings remain validated against a fixed registry in `site_settings`. The new page builder uses the same allowlist approach for page sections.
 
 ## Safety rules
 
 - Never publish preview fixtures as verified client results.
 - Keep private attachments outside public media storage.
 - Sanitize any future rich-text field on the server before persistence or rendering.
-- Add revision and preview-token support before introducing scheduled or staged publishing.
+- Scheduled publishing, review states, preview tokens, and background workers are deferred until configured and tested.

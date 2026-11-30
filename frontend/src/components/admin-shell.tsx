@@ -11,6 +11,7 @@ type NavigationItem = { label: string; href: string; icon: string; group: string
 const navigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", icon: "⌂", group: "Workspace" },
   { label: "Leads & inquiries", href: "/admin/leads", icon: "↗", group: "Workspace" },
+  { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },
   { label: "Portfolio & case studies", href: "/admin/portfolio", icon: "◫", group: "Website management" },

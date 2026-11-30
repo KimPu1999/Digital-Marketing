@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AdminAuditLogController;
 use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\AdminLeadController;
 use App\Http\Controllers\Api\AdminMediaController;
+use App\Http\Controllers\Api\AdminPageController;
 use App\Http\Controllers\Api\AdminNavigationController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\PublicContentController;
 use App\Http\Controllers\Api\PublicSettingsController;
+use App\Http\Controllers\Api\PublicPageController;
 use App\Http\Controllers\Api\QuoteRequestController;
 
 Route::get('/health', static fn () => response()->json([
@@ -33,6 +35,7 @@ Route::prefix('content')->group(function () {
     Route::get('/blog-categories', [PublicContentController::class, 'blogCategories']);
     Route::get('/blog', [PublicContentController::class, 'blog']);
     Route::get('/blog/{slug}', [PublicContentController::class, 'post']);
+    Route::get('/pages/{slug}', [PublicPageController::class, 'show']);
     Route::get('/faqs', [PublicContentController::class, 'faqs']);
     Route::get('/testimonials', [PublicContentController::class, 'testimonials']);
 });
@@ -96,4 +99,12 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     Route::post('/content/{resource}/{content}/publish', [AdminContentController::class, 'publish']);
     Route::post('/content/{resource}/{content}/unpublish', [AdminContentController::class, 'unpublish']);
     Route::delete('/content/{resource}/{content}', [AdminContentController::class, 'destroy']);
+    Route::get('/pages', [AdminPageController::class, 'index'])->middleware('permission:pages.read');
+    Route::post('/pages', [AdminPageController::class, 'store'])->middleware('permission:pages.manage');
+    Route::get('/pages/{page}', [AdminPageController::class, 'show'])->middleware('permission:pages.read');
+    Route::put('/pages/{page}', [AdminPageController::class, 'update'])->middleware('permission:pages.manage');
+    Route::post('/pages/{page}/publish', [AdminPageController::class, 'publish'])->middleware('permission:pages.publish');
+    Route::post('/pages/{page}/unpublish', [AdminPageController::class, 'unpublish'])->middleware('permission:pages.publish');
+    Route::get('/pages/{page}/revisions', [AdminPageController::class, 'revisions'])->middleware('permission:pages.read');
+    Route::post('/pages/{page}/revisions/{revision}/restore', [AdminPageController::class, 'restoreRevision'])->middleware('permission:pages.manage');
 });

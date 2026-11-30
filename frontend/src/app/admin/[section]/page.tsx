@@ -1,4 +1,5 @@
 import { AuditLogsPage, ContentManager, LeadsPage, MediaPage, NavigationPage, RolesPage, SettingsPage, UsersPage } from "@/components/admin";
+import { PagesPage } from "@/components/cms-admin";
 
 export const instant = false;
 
@@ -8,6 +9,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   const { section } = await params;
   if (contentSections.has(section)) return <ContentManager section={section} />;
   if (section === "leads") return <LeadsPage />;
+  if (section === "pages") return <PagesPage />;
   if (section === "media") return <MediaPage />;
   if (section === "navigation") return <NavigationPage />;
   if (section === "users") return <UsersPage />;
