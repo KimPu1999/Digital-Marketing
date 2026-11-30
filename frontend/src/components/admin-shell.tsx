@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronDown, ChevronRight, ExternalLink, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { adminLogout, useCurrentAdmin } from "@/lib/admin-api";
 
 type NavigationItem = { label: string; href: string; icon: string; group: string };
@@ -11,58 +11,76 @@ type NavigationItem = { label: string; href: string; icon: string; group: string
 const navigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", icon: "⌂", group: "Workspace" },
   { label: "Leads & inquiries", href: "/admin/leads", icon: "↗", group: "Workspace" },
-  { label: "Services", href: "/admin/services", icon: "✦", group: "Content" },
-  { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Content" },
-  { label: "Portfolio & case studies", href: "/admin/portfolio", icon: "◫", group: "Content" },
-  { label: "Blog management", href: "/admin/blog", icon: "✎", group: "Content" },
-  { label: "Blog categories", href: "/admin/blog-categories", icon: "#", group: "Content" },
-  { label: "Testimonials", href: "/admin/testimonials", icon: "“", group: "Content" },
-  { label: "FAQ management", href: "/admin/faqs", icon: "?", group: "Content" },
-  { label: "Media library", href: "/admin/media", icon: "▧", group: "Content" },
-  { label: "Appearance & branding", href: "/admin/appearance", icon: "◈", group: "Site" },
-  { label: "Header & navigation", href: "/admin/navigation", icon: "☰", group: "Site" },
-  { label: "Homepage sections", href: "/admin/homepage-sections", icon: "⌘", group: "Site" },
-  { label: "Hero banner", href: "/admin/hero", icon: "▤", group: "Site" },
-  { label: "Footer & social links", href: "/admin/footer", icon: "↘", group: "Site" },
-  { label: "SEO settings", href: "/admin/seo", icon: "⌕", group: "Site" },
-  { label: "Contact information", href: "/admin/contact", icon: "@", group: "Site" },
-  { label: "User management", href: "/admin/users", icon: "♙", group: "Administration" },
-  { label: "Roles & permissions", href: "/admin/roles", icon: "◇", group: "Administration" },
-  { label: "Audit logs", href: "/admin/audit-logs", icon: "≡", group: "Administration" },
-  { label: "General settings", href: "/admin/general", icon: "⚙", group: "Administration" },
+  { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
+  { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },
+  { label: "Portfolio & case studies", href: "/admin/portfolio", icon: "◫", group: "Website management" },
+  { label: "Blog management", href: "/admin/blog", icon: "✎", group: "Website management" },
+  { label: "Blog categories", href: "/admin/blog-categories", icon: "#", group: "Website management" },
+  { label: "Testimonials", href: "/admin/testimonials", icon: "“", group: "Website management" },
+  { label: "FAQ management", href: "/admin/faqs", icon: "?", group: "Website management" },
+  { label: "Media library", href: "/admin/media", icon: "▧", group: "Website management" },
+  { label: "Appearance & branding", href: "/admin/appearance", icon: "◈", group: "Website management" },
+  { label: "Header & navigation", href: "/admin/navigation", icon: "☰", group: "Website management" },
+  { label: "Homepage sections", href: "/admin/homepage-sections", icon: "⌘", group: "Website management" },
+  { label: "Hero banner", href: "/admin/hero", icon: "▤", group: "Website management" },
+  { label: "Footer & social links", href: "/admin/footer", icon: "↘", group: "Website management" },
+  { label: "SEO settings", href: "/admin/seo", icon: "⌕", group: "Website management" },
+  { label: "Contact information", href: "/admin/contact", icon: "@", group: "Website management" },
+  { label: "User management", href: "/admin/users", icon: "♙", group: "Organization" },
+  { label: "Roles & permissions", href: "/admin/roles", icon: "◇", group: "Organization" },
+  { label: "General settings", href: "/admin/general", icon: "⚙", group: "Organization" },
+  { label: "Audit logs", href: "/admin/audit-logs", icon: "≡", group: "System" },
 ];
+
+const themeEvent = "northstar-theme-change";
+const sidebarEvent = "northstar-admin-sidebar-change";
+function subscribeToPreference(event: string, callback: () => void) { window.addEventListener(event, callback); return () => window.removeEventListener(event, callback); }
+function getDarkTheme() { return document.documentElement.dataset.theme === "dark"; }
+function getLightTheme() { return false; }
+function getCollapsed() { return window.localStorage.getItem("northstar.admin.sidebar") === "collapsed"; }
+function getExpandedSidebar() { return false; }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const login = pathname === "/admin/login";
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const dark = useSyncExternalStore((callback) => subscribeToPreference(themeEvent, callback), getDarkTheme, getLightTheme);
+  const collapsed = useSyncExternalStore((callback) => subscribeToPreference(sidebarEvent, callback), getCollapsed, getExpandedSidebar);
   const admin = useCurrentAdmin(!login);
 
   useEffect(() => {
     if (!login && !admin.loading && admin.error) router.replace("/admin/login");
   }, [admin.error, admin.loading, login, router]);
 
+  useEffect(() => {
+    const storedTheme = window.localStorage.getItem("northstar.theme");
+    if (storedTheme === "dark" || storedTheme === "light") {
+      document.documentElement.dataset.theme = storedTheme;
+      window.dispatchEvent(new Event(themeEvent));
+    }
+  }, []);
+
   if (login) return <>{children}</>;
   if (admin.loading) return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">Loading control center…</div>;
-  if (admin.error || !admin.data) return null;
+  if (admin.error || !admin.data) return <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-center text-sm font-semibold text-slate-500">Unable to load the control center. Please sign in again.</div>;
 
   const active = navigation.find((item) => item.href === pathname) ?? navigation.find((item) => pathname.startsWith(`${item.href}/`));
   const groups = Array.from(new Set(navigation.map((item) => item.group)));
-
+  function toggleTheme() { const next = !dark; document.documentElement.dataset.theme = next ? "dark" : "light"; window.localStorage.setItem("northstar.theme", next ? "dark" : "light"); window.dispatchEvent(new Event(themeEvent)); }
+  function toggleSidebar() { window.localStorage.setItem("northstar.admin.sidebar", collapsed ? "expanded" : "collapsed"); window.dispatchEvent(new Event(sidebarEvent)); }
   async function logout() { await adminLogout().catch(() => undefined); router.replace("/admin/login"); }
 
   return <div className="min-h-screen bg-slate-50 text-slate-950">
     {sidebarOpen && <button aria-label="Close navigation" className="fixed inset-0 z-40 bg-slate-950/30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
-    <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "lg:w-20" : "lg:w-72"}`}>
-      <div className="flex h-20 items-center justify-between border-b border-slate-200 px-5"><Link href="/admin" className="flex items-center gap-3" onClick={() => setSidebarOpen(false)}><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-700 text-lg font-extrabold text-white">N</span>{!collapsed && <span className="text-lg font-extrabold tracking-[-0.04em]">northstar<span className="text-blue-700">.</span></span>}</Link><button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar"><X size={18} /></button></div>
-      <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Admin navigation">{groups.map((group) => <div key={group} className="mb-6"><p className={`mb-2 px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400 ${collapsed ? "lg:sr-only" : ""}`}>{group}</p><div className="grid gap-1">{navigation.filter((item) => item.group === group).map((item) => { const selected = active?.href === item.href; return <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} onClick={() => setSidebarOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${selected ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm ${selected ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-500"}`}>{item.icon}</span>{!collapsed && <span className="truncate">{item.label}</span>}</Link>; })}</div></div>)}</nav>
-      <div className="border-t border-slate-200 p-3"><button onClick={() => setCollapsed((value) => !value)} className="hidden w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50 lg:flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen size={16} /> : <><PanelLeftClose size={16} /> Collapse menu</>}</button></div>
+    <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "lg:w-20" : "lg:w-64"}`}>
+      <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4"><Link href="/admin" className="flex items-center gap-3" onClick={() => setSidebarOpen(false)}><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-lg font-extrabold text-white">N</span>{!collapsed && <span className="text-lg font-extrabold tracking-[-0.04em]">northstar<span className="text-emerald-600">.</span></span>}</Link><button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar"><X size={18} /></button></div>
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin navigation">{groups.map((group) => <div key={group} className="mb-5"><p className={`mb-2 px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400 ${collapsed ? "lg:sr-only" : ""}`}>{group}</p><div className="grid gap-1">{navigation.filter((item) => item.group === group).map((item) => { const selected = active?.href === item.href; return <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} onClick={() => setSidebarOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition ${selected ? "bg-emerald-50 text-emerald-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm ${selected ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"}`}>{item.icon}</span>{!collapsed && <span className="truncate">{item.label}</span>}</Link>; })}</div></div>)}</nav>
+      <div className="border-t border-slate-200 p-3"><button onClick={toggleSidebar} className="hidden w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50 lg:flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen size={16} /> : <><PanelLeftClose size={16} /> Collapse menu</>}</button></div>
     </aside>
-    <div className={`min-h-screen transition-[padding] lg:pl-72 ${collapsed ? "lg:pl-20" : ""}`}>
-      <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white/95 px-5 backdrop-blur sm:px-8"><div className="flex items-center gap-4"><button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21} /></button><div className="hidden items-center gap-2 text-sm text-slate-400 sm:flex"><ShieldCheck size={17} className="text-blue-700" /><span>Admin control center</span><ChevronRight size={15} /><span className="font-bold text-slate-800">{active?.label ?? "Overview"}</span></div></div><div className="flex items-center gap-3"><button className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="Notifications"><Bell size={18} /></button><div className="hidden text-right sm:block"><p className="text-sm font-bold text-slate-900">{admin.data.name}</p><p className="text-xs text-slate-500">{admin.data.roles?.join(" · ")}</p></div><button onClick={logout} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700" aria-label="Log out"><LogOut size={16} /><span className="hidden sm:inline">Log out</span></button></div></header>
-      <main className="mx-auto max-w-[1600px] p-5 sm:p-8"><div className="mb-7 flex items-center gap-2 text-xs text-slate-400"><Link href="/admin" className="hover:text-blue-700">Control center</Link><ChevronRight size={14} /><span className="font-bold text-slate-700">{active?.label ?? "Overview"}</span></div>{children}</main>
+    <div className={`min-h-screen transition-[padding] lg:pl-64 ${collapsed ? "lg:pl-20" : ""}`}>
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6"><div className="flex items-center gap-3"><button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="hidden items-center gap-2 text-sm text-slate-400 sm:flex"><ShieldCheck size={17} className="text-emerald-600" /><span>Admin workspace</span><ChevronRight size={15} /><span className="font-bold text-slate-800">{active?.label ?? "Overview"}</span></div></div><div className="flex items-center gap-2"><Link href="/" target="_blank" className="hidden items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 sm:inline-flex"><ExternalLink size={15} /> View site</Link><Link href="/admin/leads" className="hidden rounded-lg border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 md:inline-flex">New inquiry</Link><button type="button" onClick={toggleTheme} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={dark ? "Use light theme" : "Use dark theme"}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button><details className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-extrabold text-emerald-700">{admin.data.name.slice(0, 1).toUpperCase()}</span><span className="hidden text-right sm:block"><span className="block text-xs font-bold text-slate-900">{admin.data.name}</span><span className="block text-[11px] text-slate-500">{admin.data.roles?.join(" · ")}</span></span><ChevronDown size={15} className="text-slate-400" /></summary><div className="absolute right-0 top-12 z-50 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"><p className="px-3 py-2 text-xs text-slate-500">Signed in as {admin.data.email}</p><button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold text-slate-700 hover:bg-slate-50"><LogOut size={15} /> Sign out</button></div></details></div></header>
+      <main className="mx-auto max-w-[1600px] p-4 sm:p-6"><div className="mb-5 flex items-center gap-2 text-xs text-slate-400"><Link href="/admin" className="hover:text-emerald-700">Workspace</Link><ChevronRight size={14} /><span className="font-bold text-slate-700">{active?.label ?? "Overview"}</span></div>{children}</main>
     </div>
   </div>;
 }
