@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminAuditLogController;
+use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCrmController;
 use App\Http\Controllers\Api\AdminCrmOperationsController;
@@ -80,6 +81,11 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
     Route::get('/projects/{id}', [ClientPortalController::class, 'project'])->whereNumber('id');
     Route::get('/campaigns', [ClientPortalController::class, 'campaigns']);
     Route::get('/analytics', [ClientPortalController::class, 'analytics']);
+    Route::get('/analytics/dashboard', [ClientPortalController::class, 'dashboard']);
+    Route::get('/analytics/marketing', [ClientPortalController::class, 'analytics']);
+    Route::get('/analytics/projects', [ClientPortalController::class, 'projects']);
+    Route::get('/analytics/seo', [ClientPortalController::class, 'analytics']);
+    Route::get('/analytics/reports', [ClientPortalController::class, 'reports']);
     Route::get('/reports', [ClientPortalController::class, 'reports']);
     Route::get('/documents', [ClientPortalController::class, 'documents']);
     Route::get('/quotations', [ClientPortalController::class, 'quotations']);
@@ -288,6 +294,30 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/transactions', [AdminFinanceController::class, 'transactions'])->middleware('permission:finance.transactions.read');
         Route::get('/settings', [AdminFinanceController::class, 'settings'])->middleware('permission:finance.settings.manage');
         Route::put('/settings/{key}', [AdminFinanceController::class, 'updateSetting'])->middleware('permission:finance.settings.manage');
+    });
+    Route::prefix('analytics')->middleware('permission:analytics.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminBusinessIntelligenceController::class, 'dashboard']);
+        Route::get('/kpis', [AdminBusinessIntelligenceController::class, 'kpis'])->middleware('permission:analytics.kpis.manage');
+        Route::post('/kpis/targets', [AdminBusinessIntelligenceController::class, 'storeTarget'])->middleware('permission:analytics.kpis.manage');
+        Route::get('/dashboards', [AdminBusinessIntelligenceController::class, 'dashboards'])->middleware('permission:analytics.dashboards.create');
+        Route::post('/dashboards', [AdminBusinessIntelligenceController::class, 'storeDashboard'])->middleware('permission:analytics.dashboards.create');
+        Route::get('/dashboards/{id}', [AdminBusinessIntelligenceController::class, 'showDashboard'])->whereNumber('id')->middleware('permission:analytics.dashboards.create');
+        Route::patch('/dashboards/{id}', [AdminBusinessIntelligenceController::class, 'updateDashboard'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
+        Route::post('/dashboards/{id}/widgets', [AdminBusinessIntelligenceController::class, 'storeWidget'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
+        Route::patch('/widgets/{id}', [AdminBusinessIntelligenceController::class, 'updateWidget'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
+        Route::delete('/widgets/{id}', [AdminBusinessIntelligenceController::class, 'destroyWidget'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
+        Route::get('/reports', [AdminBusinessIntelligenceController::class, 'reports'])->middleware('permission:analytics.reports.create');
+        Route::post('/reports', [AdminBusinessIntelligenceController::class, 'storeReport'])->middleware('permission:analytics.reports.create');
+        Route::get('/reports/{id}', [AdminBusinessIntelligenceController::class, 'showReport'])->whereNumber('id')->middleware('permission:analytics.reports.create');
+        Route::patch('/reports/{id}', [AdminBusinessIntelligenceController::class, 'updateReport'])->whereNumber('id')->middleware('permission:analytics.reports.create');
+        Route::post('/reports/{id}/preview', [AdminBusinessIntelligenceController::class, 'previewReport'])->whereNumber('id')->middleware('permission:analytics.reports.generate');
+        Route::post('/reports/{id}/generate', [AdminBusinessIntelligenceController::class, 'generateReport'])->whereNumber('id')->middleware('permission:analytics.reports.generate');
+        Route::get('/report-runs', [AdminBusinessIntelligenceController::class, 'reportRuns'])->middleware('permission:analytics.reports.generate');
+        Route::get('/reports/{id}/export', [AdminBusinessIntelligenceController::class, 'exportReport'])->whereNumber('id')->middleware('permission:analytics.reports.export');
+        Route::get('/report-templates', [AdminBusinessIntelligenceController::class, 'templates'])->middleware('permission:analytics.reports.create');
+        Route::get('/sources', [AdminBusinessIntelligenceController::class, 'sources'])->middleware('permission:analytics.sources.manage');
+        Route::get('/data-quality', [AdminBusinessIntelligenceController::class, 'quality'])->middleware('permission:analytics.data_quality.view');
+        Route::get('/{section}', [AdminBusinessIntelligenceController::class, 'section'])->where('section', 'business|website|customers|leads|sales|funnels|projects|tasks|team|marketing|seo|social-media|advertising|email|finance|subscriptions|support');
     });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);

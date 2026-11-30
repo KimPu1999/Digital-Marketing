@@ -1,0 +1,302 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AnalyticsQualityIssue;
+use App\Models\AnalyticsSource;
+use App\Models\AuditLog;
+use App\Models\BiDashboard;
+use App\Models\BiDashboardWidget;
+use App\Models\BiReportDefinition;
+use App\Models\BiReportRun;
+use App\Models\KpiDefinition;
+use App\Models\KpiTarget;
+use App\Services\BusinessIntelligenceService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class AdminBusinessIntelligenceController extends Controller
+{
+    public function __construct(private readonly BusinessIntelligenceService $bi) {}
+
+    public function dashboard(Request $request)
+    {
+        return response()->json(['data' => $this->bi->dashboard($request)]);
+    }
+
+    public function section(Request $request, string $section)
+    {
+        abort_unless(in_array($section, ['business', 'website', 'customers', 'leads', 'sales', 'funnels', 'projects', 'tasks', 'team', 'marketing', 'seo', 'social-media', 'advertising', 'email', 'finance', 'subscriptions', 'support'], true), 404);
+
+        return response()->json(['data' => $this->bi->section($section, $request)]);
+    }
+
+    public function kpis(Request $request)
+    {
+        $this->syncDefinitions();
+        $definitions = KpiDefinition::query()->where('is_active', true)->with('targets')->orderBy('name')->get();
+
+        return response()->json(['data' => ['definitions' => $definitions, 'registry' => $this->bi->metricRegistry()]]);
+    }
+
+    public function storeTarget(Request $request)
+    {
+        $data = $request->validate(['kpi_key' => ['required', 'string'], 'target_value' => ['required', 'numeric'], 'period_type' => ['required', 'in:monthly,quarterly,annual'], 'period_start' => ['required', 'date'], 'period_end' => ['required', 'date', 'after_or_equal:period_start'], 'department' => ['nullable', 'string', 'max:120'], 'responsible_user_id' => ['nullable', 'exists:users,id']]);
+        $this->syncDefinitions();
+        $definition = KpiDefinition::where('key', $data['kpi_key'])->firstOrFail();
+        $target = KpiTarget::create(['kpi_definition_id' => $definition->id, 'target_value' => $data['target_value'], 'period_type' => $data['period_type'], 'period_start' => $data['period_start'], 'period_end' => $data['period_end'], 'department' => $data['department'] ?? null, 'responsible_user_id' => $data['responsible_user_id'] ?? null, 'status' => 'active']);
+        $this->audit($request, 'analytics.kpi_target.created', $target, ['kpi_key' => $definition->key]);
+
+        return response()->json(['data' => $target->load('kpiDefinition')], 201);
+    }
+
+    public function dashboards(Request $request)
+    {
+        $query = BiDashboard::query()->with('widgets')->whereNull('archived_at')->where(function ($q) use ($request): void {
+            $q->where('owner_id', $request->user()->id)->orWhere('visibility', 'shared');
+        })->latest();
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
+    }
+
+    public function storeDashboard(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:2000'], 'visibility' => ['required', 'in:private,shared'], 'is_default' => ['sometimes', 'boolean'], 'template_id' => ['nullable', 'integer']]);
+        $dashboard = DB::transaction(function () use ($request, $data): BiDashboard {
+            if (($data['is_default'] ?? false) === true) {
+                BiDashboard::where('owner_id', $request->user()->id)->update(['is_default' => false]);
+            }
+
+            return BiDashboard::create($data + ['owner_id' => $request->user()->id]);
+        });
+        $this->audit($request, 'analytics.dashboard.created', $dashboard);
+
+        return response()->json(['data' => $dashboard->load('widgets')], 201);
+    }
+
+    public function showDashboard(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->dashboardForUser($request, $id)->load('widgets')]);
+    }
+
+    public function updateDashboard(Request $request, int $id)
+    {
+        $dashboard = $this->dashboardForUser($request, $id, true);
+        $data = $request->validate(['name' => ['sometimes', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:2000'], 'visibility' => ['sometimes', 'in:private,shared'], 'is_default' => ['sometimes', 'boolean'], 'archived_at' => ['nullable', 'date']]);
+        if (($data['is_default'] ?? false) === true) {
+            BiDashboard::where('owner_id', $request->user()->id)->where('id', '!=', $dashboard->id)->update(['is_default' => false]);
+        }
+        $dashboard->update($data);
+        $this->audit($request, 'analytics.dashboard.updated', $dashboard);
+
+        return response()->json(['data' => $dashboard->fresh('widgets')]);
+    }
+
+    public function storeWidget(Request $request, int $id)
+    {
+        $dashboard = $this->dashboardForUser($request, $id, true);
+        $data = $request->validate(['widget_type' => ['required', 'in:kpi,line,area,bar,donut,table,funnel,comparison,text'], 'title' => ['required', 'string', 'max:160'], 'metric_key' => ['required', 'string'], 'dimension' => ['nullable', 'string', 'max:80'], 'filters' => ['nullable', 'array'], 'layout' => ['nullable', 'array'], 'sort_order' => ['nullable', 'integer', 'min:0']]);
+        abort_unless(array_key_exists($data['metric_key'], $this->bi->metricRegistry()), 422, 'The selected metric is not in the approved KPI registry.');
+        $widget = $dashboard->widgets()->create($data + ['sort_order' => $data['sort_order'] ?? 0]);
+        $this->audit($request, 'analytics.dashboard_widget.created', $widget);
+
+        return response()->json(['data' => $widget], 201);
+    }
+
+    public function updateWidget(Request $request, int $id)
+    {
+        $widget = BiDashboardWidget::query()->whereHas('dashboard', fn ($q) => $q->where('owner_id', $request->user()->id))->findOrFail($id);
+        $data = $request->validate(['widget_type' => ['sometimes', 'in:kpi,line,area,bar,donut,table,funnel,comparison,text'], 'title' => ['sometimes', 'string', 'max:160'], 'metric_key' => ['sometimes', 'string'], 'dimension' => ['nullable', 'string', 'max:80'], 'filters' => ['nullable', 'array'], 'layout' => ['nullable', 'array'], 'sort_order' => ['nullable', 'integer', 'min:0']]);
+        if (isset($data['metric_key'])) {
+            abort_unless(array_key_exists($data['metric_key'], $this->bi->metricRegistry()), 422, 'The selected metric is not in the approved KPI registry.');
+        }
+        $widget->update($data);
+        $this->audit($request, 'analytics.dashboard_widget.updated', $widget);
+
+        return response()->json(['data' => $widget->fresh()]);
+    }
+
+    public function destroyWidget(Request $request, int $id)
+    {
+        $widget = BiDashboardWidget::query()->whereHas('dashboard', fn ($q) => $q->where('owner_id', $request->user()->id))->findOrFail($id);
+        $widget->delete();
+        $this->audit($request, 'analytics.dashboard_widget.deleted', $widget);
+
+        return response()->json(['message' => 'Dashboard widget removed.']);
+    }
+
+    public function reports(Request $request)
+    {
+        $query = BiReportDefinition::query()->whereNull('archived_at')->where(function ($q) use ($request): void {
+            $q->where('owner_id', $request->user()->id)->orWhere('visibility', 'shared');
+        })->withCount('runs')->latest();
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
+    }
+
+    public function storeReport(Request $request)
+    {
+        $data = $this->reportData($request);
+        $report = BiReportDefinition::create($data + ['owner_id' => $request->user()->id, 'version' => 1, 'status' => 'draft']);
+        $this->audit($request, 'analytics.report.created', $report);
+
+        return response()->json(['data' => $report], 201);
+    }
+
+    public function showReport(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->reportForUser($request, $id)->load('runs')]);
+    }
+
+    public function updateReport(Request $request, int $id)
+    {
+        $report = $this->reportForUser($request, $id, true);
+        $data = $this->reportData($request, true);
+        $report->update($data + ['version' => $report->version + 1]);
+        $this->audit($request, 'analytics.report.updated', $report);
+
+        return response()->json(['data' => $report->fresh()]);
+    }
+
+    public function previewReport(Request $request, int $id)
+    {
+        $report = $this->reportForUser($request, $id);
+
+        return response()->json(['data' => $this->bi->reportPreview($report->configuration, $this->reportRequest($request, $report->configuration))]);
+    }
+
+    public function generateReport(Request $request, int $id)
+    {
+        $report = $this->reportForUser($request, $id);
+        $run = BiReportRun::create(['report_definition_id' => $report->id, 'requested_by' => $request->user()->id, 'status' => 'processing', 'format' => $request->string('format', 'json')->toString(), 'started_at' => now()]);
+        try {
+            $result = $this->bi->reportPreview($report->configuration, $this->reportRequest($request, $report->configuration));
+            $run->update(['status' => 'completed', 'result' => $result, 'completed_at' => now(), 'expires_at' => now()->addDays(7)]);
+        } catch (\Throwable $exception) {
+            $run->update(['status' => 'failed', 'error_message' => Str::limit($exception->getMessage(), 1000), 'completed_at' => now()]);
+            throw $exception;
+        }
+        $this->audit($request, 'analytics.report.generated', $run, ['report_id' => $report->id]);
+
+        return response()->json(['data' => $run->fresh()]);
+    }
+
+    public function reportRuns(Request $request)
+    {
+        return response()->json(['data' => BiReportRun::where('requested_by', $request->user()->id)->with('reportDefinition:id,name')->latest()->paginate($this->perPage($request))]);
+    }
+
+    public function exportReport(Request $request, int $id)
+    {
+        $report = $this->reportForUser($request, $id);
+        $format = $request->string('format', 'csv')->toString();
+        abort_unless($format === 'csv', 422, 'Only CSV export is currently enabled for this local installation.');
+        $preview = $this->bi->reportPreview($report->configuration, $this->reportRequest($request, $report->configuration));
+        $rows = [['metric', 'value', 'previous', 'change_percent', 'available']];
+        foreach ($preview['kpis'] as $key => $metric) {
+            $rows[] = [$key, $this->csvValue($metric['value']), $this->csvValue($metric['previous']), $metric['change'] ?? '', $metric['available'] ? 'yes' : 'no'];
+        }
+        $this->audit($request, 'analytics.report.exported', $report, ['format' => $format]);
+
+        return response()->streamDownload(function () use ($rows): void {
+            $handle = fopen('php://output', 'wb');
+            foreach ($rows as $row) {
+                fputcsv($handle, $row);
+            } fclose($handle);
+        }, Str::slug($report->name).'-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function sources(Request $request)
+    {
+        foreach ([['key' => 'crm', 'name' => 'Internal CRM', 'source_type' => 'internal'], ['key' => 'projects', 'name' => 'Internal Projects', 'source_type' => 'internal'], ['key' => 'finance', 'name' => 'Internal Finance', 'source_type' => 'internal'], ['key' => 'marketing', 'name' => 'Marketing Workspace', 'source_type' => 'internal'], ['key' => 'support', 'name' => 'Client Support', 'source_type' => 'internal']] as $source) {
+            AnalyticsSource::firstOrCreate(['key' => $source['key']], $source + ['status' => 'active']);
+        }
+        $sources = AnalyticsSource::query()->latest('name')->get();
+        $integrations = DB::table('marketing_integrations')->select(['provider', 'status', 'last_synced_at', 'connection_error'])->orderBy('provider')->get();
+
+        return response()->json(['data' => ['sources' => $sources, 'marketing_integrations' => $integrations]]);
+    }
+
+    public function quality(Request $request)
+    {
+        return response()->json(['data' => ['issues' => AnalyticsQualityIssue::latest('detected_at')->paginate($this->perPage($request)), 'open_count' => AnalyticsQualityIssue::where('status', 'open')->count(), 'checks' => ['internal_records' => 'available', 'external_integrations' => DB::table('marketing_integrations')->where('status', 'connected')->count()]]]);
+    }
+
+    public function templates()
+    {
+        $registry = array_keys($this->bi->metricRegistry());
+
+        return response()->json(['data' => collect([['key' => 'executive', 'name' => 'Executive Overview', 'metrics' => $registry], ['key' => 'sales', 'name' => 'Sales Manager', 'metrics' => ['active_clients', 'new_clients', 'qualified_leads', 'won_opportunities', 'lead_conversion_rate']], ['key' => 'finance', 'name' => 'Finance Manager', 'metrics' => ['invoiced_sales', 'confirmed_payments', 'outstanding_receivables', 'cash_expenses']], ['key' => 'client-performance', 'name' => 'Client Performance', 'metrics' => ['active_projects', 'active_campaigns', 'marketing_spend']]])->values()]);
+    }
+
+    private function syncDefinitions(): void
+    {
+        foreach ($this->bi->metricRegistry() as $key => $definition) {
+            KpiDefinition::updateOrCreate(['key' => $key], $definition + ['is_active' => true]);
+        }
+    }
+
+    private function dashboardForUser(Request $request, int $id, bool $ownerOnly = false): BiDashboard
+    {
+        $query = BiDashboard::query()->whereKey($id)->whereNull('archived_at');
+        if ($ownerOnly) {
+            $query->where('owner_id', $request->user()->id);
+        } else {
+            $query->where(fn ($q) => $q->where('owner_id', $request->user()->id)->orWhere('visibility', 'shared'));
+        }
+
+        return $query->firstOrFail();
+    }
+
+    private function reportForUser(Request $request, int $id, bool $ownerOnly = false): BiReportDefinition
+    {
+        $query = BiReportDefinition::query()->whereKey($id)->whereNull('archived_at');
+        if ($ownerOnly) {
+            $query->where('owner_id', $request->user()->id);
+        } else {
+            $query->where(fn ($q) => $q->where('owner_id', $request->user()->id)->orWhere('visibility', 'shared'));
+        }
+
+        return $query->firstOrFail();
+    }
+
+    /** @return array<string, mixed> */
+    private function reportData(Request $request, bool $partial = false): array
+    {
+        $rules = ['name' => [$partial ? 'sometimes' : 'required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:3000'], 'visibility' => ['sometimes', 'in:private,shared'], 'configuration' => [$partial ? 'sometimes' : 'required', 'array'], 'configuration.metrics' => ['required_with:configuration', 'array', 'min:1'], 'configuration.metrics.*' => ['string'], 'configuration.dimensions' => ['nullable', 'array'], 'configuration.filters' => ['nullable', 'array'], 'configuration.chart_type' => ['nullable', 'in:table,line,bar,area,donut,funnel,kpi']];
+        $data = $request->validate($rules);
+        if (isset($data['configuration']['metrics'])) {
+            abort_if(array_diff($data['configuration']['metrics'], array_keys($this->bi->metricRegistry())), 422, 'The report contains unsupported metrics.');
+        }
+
+        return $data;
+    }
+
+    private function reportRequest(Request $request, array $configuration): Request
+    {
+        $filters = is_array($configuration['filters'] ?? null) ? $configuration['filters'] : [];
+        foreach (['from', 'to', 'currency', 'client_id'] as $key) {
+            if ($request->filled($key)) {
+                $filters[$key] = $request->input($key);
+            }
+        }
+
+        return Request::create($request->url(), 'GET', $filters);
+    }
+
+    private function csvValue(mixed $value): string
+    {
+        if (is_array($value)) {
+            return collect($value)->map(fn ($amount, $currency) => $currency.' '.$amount)->implode(' | ');
+        }
+
+        return $value === null ? '' : (string) $value;
+    }
+
+    private function audit(Request $request, string $action, object $resource, array $metadata = []): void
+    {
+        AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => $resource::class, 'auditable_id' => $resource->getKey(), 'action' => $action, 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => $metadata]);
+    }
+}
