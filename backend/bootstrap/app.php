@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureAdministrator;
+use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsureSecuritySession;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,10 +21,11 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') ? null : route('login'),
         );
         $middleware->statefulApi();
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append(SecurityHeaders::class);
         $middleware->alias([
-            'permission' => \App\Http\Middleware\EnsurePermission::class,
-            'administrator' => \App\Http\Middleware\EnsureAdministrator::class,
+            'permission' => EnsurePermission::class,
+            'administrator' => EnsureAdministrator::class,
+            'security.session' => EnsureSecuritySession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

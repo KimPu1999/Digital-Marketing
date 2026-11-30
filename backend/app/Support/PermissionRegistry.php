@@ -35,7 +35,26 @@ final class PermissionRegistry
             'analytics.dashboard.view' => 'View analytics dashboard', 'analytics.business.view' => 'View business analytics', 'analytics.website.view' => 'View website analytics', 'analytics.customers.view' => 'View customer analytics', 'analytics.sales.view' => 'View sales analytics', 'analytics.projects.view' => 'View project analytics', 'analytics.team.view' => 'View team analytics', 'analytics.marketing.view' => 'View marketing analytics', 'analytics.finance.view' => 'View financial analytics', 'analytics.subscriptions.view' => 'View subscription analytics', 'analytics.support.view' => 'View support analytics', 'analytics.kpis.manage' => 'Manage analytics KPIs', 'analytics.dashboards.create' => 'Create analytics dashboards', 'analytics.dashboards.manage' => 'Manage analytics dashboards', 'analytics.reports.create' => 'Create analytics reports', 'analytics.reports.generate' => 'Generate analytics reports', 'analytics.reports.export' => 'Export analytics reports', 'analytics.reports.approve' => 'Approve analytics reports', 'analytics.reports.publish' => 'Publish analytics reports', 'analytics.schedules.manage' => 'Manage analytics schedules', 'analytics.sources.manage' => 'Manage analytics data sources', 'analytics.synchronization.manage' => 'Manage analytics synchronization', 'analytics.data_quality.view' => 'View analytics data quality', 'analytics.alerts.manage' => 'Manage analytics alerts', 'analytics.settings.manage' => 'Manage analytics settings',
         ];
 
-        return $financePermissions + $analyticsPermissions + $legacy + $definitions;
+        $securityPermissions = [
+            'security.dashboard.view' => 'View security dashboard',
+            'security.events.read' => 'View security events',
+            'security.alerts.manage' => 'Manage security alerts',
+            'security.incidents.manage' => 'Manage security incidents',
+            'security.users.manage' => 'Manage security user access',
+            'security.roles.manage' => 'Manage security roles and permissions',
+            'security.sessions.manage' => 'Manage security sessions',
+            'security.invitations.manage' => 'Manage user invitations',
+            'security.mfa.manage' => 'Manage multi-factor authentication',
+            'security.assessments.manage' => 'Manage security assessments',
+            'security.findings.manage' => 'Manage vulnerability findings',
+            'security.backups.read' => 'View backup records',
+            'security.backups.manage' => 'Manage restore verification records',
+            'security.policies.manage' => 'Manage security policies',
+            'security.settings.manage' => 'Manage security settings',
+            'security.audit.read' => 'View security audit history',
+        ];
+
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
@@ -51,6 +70,7 @@ final class PermissionRegistry
             'customer' => ['name' => 'Customer', 'permissions' => []],
             'finance-manager' => ['name' => 'Finance Manager', 'permissions' => array_keys(array_filter(self::definitions(), fn ($label, $key) => str_starts_with($key, 'finance.') || in_array($key, ['analytics.dashboard.view', 'analytics.finance.view', 'analytics.subscriptions.view'], true), ARRAY_FILTER_USE_BOTH))],
             'analytics-manager' => ['name' => 'Analytics Manager', 'permissions' => ['analytics.dashboard.view', 'analytics.business.view', 'analytics.website.view', 'analytics.customers.view', 'analytics.sales.view', 'analytics.projects.view', 'analytics.team.view', 'analytics.marketing.view', 'analytics.finance.view', 'analytics.subscriptions.view', 'analytics.support.view', 'analytics.kpis.manage', 'analytics.dashboards.create', 'analytics.dashboards.manage', 'analytics.reports.create', 'analytics.reports.generate', 'analytics.reports.export', 'analytics.reports.approve', 'analytics.reports.publish', 'analytics.schedules.manage', 'analytics.sources.manage', 'analytics.synchronization.manage', 'analytics.data_quality.view', 'analytics.alerts.manage']],
+            'security-manager' => ['name' => 'Security Manager', 'permissions' => ['security.dashboard.view', 'security.events.read', 'security.alerts.manage', 'security.incidents.manage', 'security.users.manage', 'security.roles.manage', 'security.sessions.manage', 'security.invitations.manage', 'security.mfa.manage', 'security.assessments.manage', 'security.findings.manage', 'security.backups.read', 'security.backups.manage', 'security.policies.manage', 'security.settings.manage', 'security.audit.read']],
             'billing-administrator' => ['name' => 'Billing Administrator', 'permissions' => ['finance.dashboard.read', 'finance.pricing.manage', 'finance.packages.read', 'finance.packages.manage', 'finance.quotations.read', 'finance.quotations.create', 'finance.quotations.approve', 'finance.quotations.manage', 'finance.contracts.read', 'finance.contracts.create', 'finance.orders.read', 'finance.orders.create', 'finance.invoices.read', 'finance.invoices.create', 'finance.invoices.issue', 'finance.payments.read', 'finance.payments.create', 'finance.payment_methods.manage', 'finance.receipts.read', 'finance.subscriptions.read', 'finance.subscriptions.manage', 'finance.discounts.manage', 'finance.reports.read']],
             'payment-reviewer' => ['name' => 'Payment Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.payments.read', 'finance.payments.confirm', 'finance.payments.allocate', 'finance.payment_proofs.read', 'finance.payment_proofs.verify', 'finance.receipts.read', 'finance.refunds.read']],
             'expense-reviewer' => ['name' => 'Expense Reviewer', 'permissions' => ['finance.dashboard.read', 'finance.expenses.read', 'finance.expenses.create', 'finance.expenses.approve', 'finance.vendors.manage', 'finance.reports.read']],

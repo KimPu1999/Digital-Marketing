@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\AdminMediaController;
 use App\Http\Controllers\Api\AdminNavigationController;
 use App\Http\Controllers\Api\AdminPageController;
 use App\Http\Controllers\Api\AdminProjectController;
+use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
@@ -66,6 +67,13 @@ Route::prefix('auth')->group(function () {
         Route::put('/profile', [AuthController::class, 'updateProfile']);
         Route::put('/password', [AuthController::class, 'changePassword']);
     });
+});
+
+Route::prefix('account/security')->middleware(['auth:sanctum', 'security.session'])->group(function () {
+    Route::get('/', [AdminSecurityController::class, 'accountSecurity']);
+    Route::post('/mfa/setup', [AdminSecurityController::class, 'setupMfa'])->middleware('throttle:admin-login');
+    Route::post('/mfa/confirm', [AdminSecurityController::class, 'confirmMfa'])->middleware('throttle:admin-login');
+    Route::delete('/mfa', [AdminSecurityController::class, 'disableMfa'])->middleware('throttle:admin-login');
 });
 
 Route::prefix('client')->middleware('auth:sanctum')->group(function () {
@@ -356,6 +364,34 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     Route::get('/users/{user}/effective-permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('permission:users.manage')->whereNumber('user');
     Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->middleware('permission:users.manage');
     Route::get('/audit-logs', AdminAuditLogController::class)->middleware('permission:audit.read');
+    Route::prefix('security')->middleware('permission:security.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminSecurityController::class, 'dashboard']);
+        Route::get('/users', [AdminSecurityController::class, 'users'])->middleware('permission:security.users.manage');
+        Route::get('/roles', [AdminSecurityController::class, 'roles'])->middleware('permission:security.roles.manage');
+        Route::get('/permissions', [AdminSecurityController::class, 'permissions'])->middleware('permission:security.roles.manage');
+        Route::get('/permission-matrix', [AdminSecurityController::class, 'permissionMatrix'])->middleware('permission:security.roles.manage');
+        Route::get('/events', [AdminSecurityController::class, 'events'])->middleware('permission:security.events.read');
+        Route::get('/login-history', [AdminSecurityController::class, 'loginHistory'])->middleware('permission:security.events.read');
+        Route::get('/alerts', [AdminSecurityController::class, 'alerts'])->middleware('permission:security.alerts.manage');
+        Route::patch('/alerts/{alert}/resolve', [AdminSecurityController::class, 'resolveAlert'])->middleware('permission:security.alerts.manage');
+        Route::get('/incidents', [AdminSecurityController::class, 'incidents'])->middleware('permission:security.incidents.manage');
+        Route::post('/incidents', [AdminSecurityController::class, 'storeIncident'])->middleware('permission:security.incidents.manage');
+        Route::patch('/incidents/{incident}', [AdminSecurityController::class, 'updateIncident'])->middleware('permission:security.incidents.manage');
+        Route::get('/invitations', [AdminSecurityController::class, 'invitations'])->middleware('permission:security.invitations.manage');
+        Route::post('/invitations', [AdminSecurityController::class, 'storeInvitation'])->middleware('permission:security.invitations.manage');
+        Route::patch('/invitations/{invitation}/revoke', [AdminSecurityController::class, 'revokeInvitation'])->middleware('permission:security.invitations.manage');
+        Route::get('/sessions', [AdminSecurityController::class, 'sessions'])->middleware('permission:security.sessions.manage');
+        Route::patch('/sessions/{session}/revoke', [AdminSecurityController::class, 'revokeSession'])->middleware('permission:security.sessions.manage');
+        Route::get('/assessments', [AdminSecurityController::class, 'assessments'])->middleware('permission:security.assessments.manage');
+        Route::post('/assessments', [AdminSecurityController::class, 'storeAssessment'])->middleware('permission:security.assessments.manage');
+        Route::get('/findings', [AdminSecurityController::class, 'findings'])->middleware('permission:security.findings.manage');
+        Route::post('/findings', [AdminSecurityController::class, 'storeFinding'])->middleware('permission:security.findings.manage');
+        Route::get('/backups', [AdminSecurityController::class, 'backups'])->middleware('permission:security.backups.read');
+        Route::get('/restore-verifications', [AdminSecurityController::class, 'restoreVerifications'])->middleware('permission:security.backups.manage');
+        Route::post('/restore-verifications', [AdminSecurityController::class, 'storeRestoreVerification'])->middleware('permission:security.backups.manage');
+        Route::get('/settings', [AdminSecurityController::class, 'settings'])->middleware('permission:security.settings.manage');
+        Route::put('/settings/{key}', [AdminSecurityController::class, 'updateSetting'])->middleware('permission:security.settings.manage');
+    });
     Route::get('/content/{resource}', [AdminContentController::class, 'index']);
     Route::post('/content/{resource}', [AdminContentController::class, 'store']);
     Route::get('/content/{resource}/{content}', [AdminContentController::class, 'show']);

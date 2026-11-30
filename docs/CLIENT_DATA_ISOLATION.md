@@ -1,3 +1,3 @@
 # Client Data Isolation
 
-Every client query resolves client IDs from active memberships or the explicit verified legacy user link before loading records. Project details, invoices, payment proofs, receipts, refunds, approvals, and tickets all apply this scope server-side.
+Customer API responses are scoped through verified client membership and existing model queries. Administrator security routes are separate and require administrator middleware plus security permissions. Phase 11 does not introduce a broad query that bypasses client scoping.

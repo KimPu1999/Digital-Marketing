@@ -9,6 +9,7 @@ use App\Http\Requests\ResetPasswordRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\SecurityAuditService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -50,6 +51,8 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        app(SecurityAuditService::class)->event($request, 'logout', 'info', $request->user());
+        app(SecurityAuditService::class)->revokeCurrentSession($request);
         Auth::guard('web')->logout();
         if ($request->hasSession()) {
             $request->session()->invalidate();
@@ -121,6 +124,7 @@ class AuthController extends Controller
         $data = $request->validate(['current_password' => ['required', 'current_password:web'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
         $request->user()->forceFill(['password' => $data['password'], 'password_changed_at' => now()])->save();
         $request->session()->regenerate();
+        app(SecurityAuditService::class)->event($request, 'password.changed', 'info', $request->user());
 
         return response()->json(['message' => 'Password changed successfully.']);
     }
@@ -129,10 +133,13 @@ class AuthController extends Controller
     {
         $credentials = ['email' => Str::lower(trim($request->string('email')->toString())), 'password' => $request->string('password')->toString()];
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            app(SecurityAuditService::class)->login($request, null, $credentials['email'], 'failure', 'invalid_credentials');
+
             return response()->json(['message' => 'The provided credentials are incorrect.'], 422);
         }
         $user = $request->user()->load('roles.permissions');
         if (! $user->isActive() || ($administrator ? ! $user->isAdministrator() || ! $user->hasVerifiedEmail() : $user->isAdministrator())) {
+            app(SecurityAuditService::class)->login($request, $user, $credentials['email'], 'denied', 'area_not_authorized');
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
@@ -145,6 +152,9 @@ class AuthController extends Controller
             $request->session()->regenerate();
         }
         $user->forceFill(['last_login_at' => now()])->save();
+        $audit = app(SecurityAuditService::class);
+        $audit->login($request, $user, $credentials['email'], 'success', null, ['area' => $administrator ? 'administrator' : 'customer']);
+        $audit->sessionStarted($request, $user);
 
         return new UserResource($user->fresh()->load('roles.permissions'));
     }
