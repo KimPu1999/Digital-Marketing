@@ -21,12 +21,10 @@ use App\Models\FinanceTaxRate;
 use App\Models\FinanceTransaction;
 use App\Models\FinanceVendor;
 use App\Models\Package;
-use App\Models\User;
 use App\Services\FinanceInvoiceService;
 use App\Services\FinanceMoney;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -74,15 +72,18 @@ class AdminFinanceController extends Controller
             $byCurrency[$code]['net_cash_flow'] = $this->money->subtract($totals['confirmed_payments'], $totals['expenses']);
         }
         $activeSubscriptions = FinanceSubscription::where('status', 'active')->when($currency, fn ($query) => $query->where('currency', $currency))->get(['amount', 'billing_frequency', 'currency']);
-        $mrr = '0';
+        $mrrByCurrency = [];
         foreach ($activeSubscriptions as $subscription) {
             $monthly = $subscription->billing_frequency === 'annual' ? bcdiv((string) $subscription->amount, '12', 8) : (string) $subscription->amount;
-            $mrr = $this->money->add($mrr, $monthly);
+            $mrrByCurrency[$subscription->currency] = $this->money->add($mrrByCurrency[$subscription->currency] ?? '0', $monthly);
         }
+        $arrByCurrency = array_map(fn (string $value): string => $this->money->multiply($value, '12'), $mrrByCurrency);
         $trends = [];
         foreach ($payments as $payment) {
             $month = optional($payment->confirmed_at)->format('Y-m');
-            if (! $month) continue;
+            if (! $month) {
+                continue;
+            }
             $trends[$month] ??= ['month' => $month, 'payments' => '0', 'expenses' => '0'];
             $trends[$month]['payments'] = $this->money->add($trends[$month]['payments'], (string) $payment->amount);
         }
@@ -92,12 +93,17 @@ class AdminFinanceController extends Controller
             $trends[$month]['expenses'] = $this->money->add($trends[$month]['expenses'], (string) $expense->amount);
         }
 
-        return response()->json(['data' => ['filters' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'currency' => $currency], 'by_currency' => $byCurrency, 'kpis' => ['total_invoiced' => $this->sumCurrency($byCurrency, 'invoiced'), 'confirmed_payments' => $this->sumCurrency($byCurrency, 'confirmed_payments'), 'outstanding_receivables' => $this->sumCurrency($byCurrency, 'outstanding'), 'overdue_receivables' => $this->sumCurrency($byCurrency, 'overdue'), 'approved_expenses' => $this->sumCurrency($byCurrency, 'expenses'), 'net_cash_flow' => $this->sumCurrency($byCurrency, 'net_cash_flow'), 'pending_payment_verification' => FinancePaymentProof::whereIn('status', ['submitted', 'under_review'])->count(), 'active_subscriptions' => $activeSubscriptions->count(), 'monthly_recurring_revenue' => $mrr, 'annual_recurring_revenue' => $this->money->multiply($mrr, '12')], 'trends' => array_values($trends), 'currency_warning' => count($byCurrency) > 1 && ! $currency ? 'Totals are grouped by currency and are not combined.' : null]]);
+        return response()->json(['data' => ['filters' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'currency' => $currency], 'by_currency' => $byCurrency, 'kpis' => ['total_invoiced' => $this->sumCurrency($byCurrency, 'invoiced'), 'confirmed_payments' => $this->sumCurrency($byCurrency, 'confirmed_payments'), 'outstanding_receivables' => $this->sumCurrency($byCurrency, 'outstanding'), 'overdue_receivables' => $this->sumCurrency($byCurrency, 'overdue'), 'approved_expenses' => $this->sumCurrency($byCurrency, 'expenses'), 'net_cash_flow' => $this->sumCurrency($byCurrency, 'net_cash_flow'), 'pending_payment_verification' => FinancePaymentProof::whereIn('status', ['submitted', 'under_review'])->count(), 'active_subscriptions' => $activeSubscriptions->count(), 'monthly_recurring_revenue' => $currency ? ($mrrByCurrency[$currency] ?? '0') : (count($mrrByCurrency) === 1 ? array_values($mrrByCurrency)[0] : null), 'annual_recurring_revenue' => $currency ? ($arrByCurrency[$currency] ?? '0') : (count($arrByCurrency) === 1 ? array_values($arrByCurrency)[0] : null), 'mrr_by_currency' => $mrrByCurrency, 'arr_by_currency' => $arrByCurrency], 'trends' => array_values($trends), 'currency_warning' => count($byCurrency) > 1 && ! $currency ? 'Totals are grouped by currency and are not combined.' : null]]);
     }
 
     public function packages(Request $request)
     {
         return response()->json(['data' => Package::with(['features', 'financePrices'])->orderBy('display_order')->orderBy('name')->paginate($this->perPage($request))]);
+    }
+
+    public function pricing(Request $request)
+    {
+        return response()->json(['data' => ['packages' => Package::with('financePrices')->orderBy('display_order')->orderBy('name')->get(), 'services' => DB::table('services')->select(['id', 'name', 'slug', 'pricing_model', 'currency', 'base_price', 'hourly_rate', 'fixed_price', 'monthly_price', 'annual_price'])->orderBy('name')->get()]]);
     }
 
     public function storePackage(Request $request)
@@ -108,8 +114,12 @@ class AdminFinanceController extends Controller
         unset($data['features'], $data['price_version']);
         $package = DB::transaction(function () use ($data, $features, $priceVersion): Package {
             $package = Package::create($data + ['status' => $data['status'] ?? 'draft', 'is_visible' => true]);
-            foreach ($features as $index => $feature) $package->features()->create(['label' => (string) $feature, 'sort_order' => $index]);
-            if ($priceVersion) FinancePackagePrice::create(['package_id' => $package->id, 'currency' => strtoupper($priceVersion['currency'] ?? $package->currency), 'billing_frequency' => $priceVersion['billing_frequency'] ?? $package->billing_frequency, 'price' => $priceVersion['price'], 'setup_fee' => $priceVersion['setup_fee'] ?? 0, 'trial_days' => $priceVersion['trial_days'] ?? 0, 'effective_from' => $priceVersion['effective_from'] ?? now()->toDateString()]);
+            foreach ($features as $index => $feature) {
+                $package->features()->create(['label' => (string) $feature, 'sort_order' => $index]);
+            }
+            if ($priceVersion) {
+                FinancePackagePrice::create(['package_id' => $package->id, 'currency' => strtoupper($priceVersion['currency'] ?? $package->currency), 'billing_frequency' => $priceVersion['billing_frequency'] ?? $package->billing_frequency, 'price' => $priceVersion['price'], 'setup_fee' => $priceVersion['setup_fee'] ?? 0, 'trial_days' => $priceVersion['trial_days'] ?? 0, 'effective_from' => $priceVersion['effective_from'] ?? now()->toDateString()]);
+            }
 
             return $package->load(['features', 'financePrices']);
         });
@@ -128,9 +138,13 @@ class AdminFinanceController extends Controller
             $package->update($data);
             if ($features !== null) {
                 $package->features()->delete();
-                foreach ($features as $index => $feature) $package->features()->create(['label' => (string) $feature, 'sort_order' => $index]);
+                foreach ($features as $index => $feature) {
+                    $package->features()->create(['label' => (string) $feature, 'sort_order' => $index]);
+                }
             }
-            if ($priceVersion) FinancePackagePrice::create(['package_id' => $package->id, 'currency' => strtoupper($priceVersion['currency'] ?? $package->currency), 'billing_frequency' => $priceVersion['billing_frequency'] ?? $package->billing_frequency, 'price' => $priceVersion['price'], 'setup_fee' => $priceVersion['setup_fee'] ?? 0, 'trial_days' => $priceVersion['trial_days'] ?? 0, 'effective_from' => $priceVersion['effective_from'] ?? now()->toDateString()]);
+            if ($priceVersion) {
+                FinancePackagePrice::create(['package_id' => $package->id, 'currency' => strtoupper($priceVersion['currency'] ?? $package->currency), 'billing_frequency' => $priceVersion['billing_frequency'] ?? $package->billing_frequency, 'price' => $priceVersion['price'], 'setup_fee' => $priceVersion['setup_fee'] ?? 0, 'trial_days' => $priceVersion['trial_days'] ?? 0, 'effective_from' => $priceVersion['effective_from'] ?? now()->toDateString()]);
+            }
         });
 
         return response()->json(['data' => $package->fresh(['features', 'financePrices'])]);
@@ -144,15 +158,20 @@ class AdminFinanceController extends Controller
     public function storeQuotation(Request $request)
     {
         $data = $request->validate(['client_id' => 'nullable|exists:clients,id', 'company_id' => 'nullable|exists:companies,id', 'deal_id' => 'nullable|exists:deals,id', 'currency' => 'required|string|size:3', 'discount' => 'nullable|numeric|min:0', 'tax_amount' => 'nullable|numeric|min:0', 'expiry_date' => 'nullable|date', 'payment_terms' => 'nullable|string|max:255', 'scope_description' => 'nullable|string', 'notes' => 'nullable|string|max:10000', 'items' => 'required|array|min:1', 'items.*.service_id' => 'nullable|exists:services,id', 'items.*.package_id' => 'nullable|exists:packages,id', 'items.*.description' => 'required|string|max:255', 'items.*.quantity' => 'required|numeric|min:0.01', 'items.*.unit_price' => 'required|numeric|min:0']);
-        $items = $data['items']; unset($data['items']);
+        $items = $data['items'];
+        unset($data['items']);
         $subtotal = '0';
-        foreach ($items as $item) $subtotal = $this->money->add($subtotal, $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']));
+        foreach ($items as $item) {
+            $subtotal = $this->money->add($subtotal, $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']));
+        }
         $discount = $this->money->normalize((string) ($data['discount'] ?? 0));
         $tax = $this->money->normalize((string) ($data['tax_amount'] ?? 0));
         $total = $this->money->subtract($this->money->add($subtotal, $tax), $discount);
         $quote = DB::transaction(function () use ($request, $data, $items, $subtotal, $discount, $tax, $total): CrmQuotation {
             $quote = CrmQuotation::create($data + ['number' => 'QT-'.now()->format('Ymd').'-'.strtoupper(Str::random(6)), 'created_by' => $request->user()->id, 'issue_date' => now()->toDateString(), 'valid_until' => $data['expiry_date'] ?? null, 'subtotal' => $subtotal, 'discount' => $discount, 'tax_amount' => $tax, 'total' => $total, 'status' => 'draft']);
-            foreach ($items as $item) $quote->items()->create($item + ['currency' => strtoupper($data['currency'])]);
+            foreach ($items as $item) {
+                $quote->items()->create($item + ['currency' => strtoupper($data['currency'])]);
+            }
 
             return $quote->load('items');
         });
@@ -165,11 +184,19 @@ class AdminFinanceController extends Controller
         $quote = CrmQuotation::findOrFail($id);
         abort_if(in_array($quote->status, ['accepted', 'converted', 'cancelled'], true), 422, 'Accepted or converted quotations cannot be edited.');
         $data = $request->validate(['status' => 'sometimes|in:draft,in_review,approved,sent,accepted,rejected,expired,converted,cancelled', 'expiry_date' => 'nullable|date', 'payment_terms' => 'nullable|string|max:255', 'scope_description' => 'nullable|string', 'notes' => 'nullable|string|max:10000']);
-        if (isset($data['expiry_date'])) $data['valid_until'] = $data['expiry_date'];
+        if (isset($data['expiry_date'])) {
+            $data['valid_until'] = $data['expiry_date'];
+        }
         unset($data['expiry_date']);
-        if (($data['status'] ?? null) === 'approved') $data += ['approved_by' => $request->user()->id, 'approved_at' => now()];
-        if (($data['status'] ?? null) === 'sent') $data['sent_at'] = now();
-        if (($data['status'] ?? null) === 'accepted') $data['accepted_at'] = now();
+        if (($data['status'] ?? null) === 'approved') {
+            $data += ['approved_by' => $request->user()->id, 'approved_at' => now()];
+        }
+        if (($data['status'] ?? null) === 'sent') {
+            $data['sent_at'] = now();
+        }
+        if (($data['status'] ?? null) === 'accepted') {
+            $data['accepted_at'] = now();
+        }
         $quote->update($data);
 
         return response()->json(['data' => $quote->fresh('items')]);
@@ -196,11 +223,17 @@ class AdminFinanceController extends Controller
     public function storeOrder(Request $request)
     {
         $data = $request->validate(['client_id' => 'nullable|exists:clients,id', 'company_id' => 'nullable|exists:companies,id', 'quotation_id' => 'nullable|exists:crm_quotations,id', 'contract_id' => 'nullable|exists:finance_contracts,id', 'currency' => 'required|string|size:3', 'items' => 'required|array|min:1', 'items.*.description' => 'required|string|max:255', 'items.*.quantity' => 'required|numeric|min:0.01', 'items.*.unit_price' => 'required|numeric|min:0']);
-        $items = $data['items']; unset($data['items']); $subtotal = '0';
-        foreach ($items as $item) $subtotal = $this->money->add($subtotal, $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']));
+        $items = $data['items'];
+        unset($data['items']);
+        $subtotal = '0';
+        foreach ($items as $item) {
+            $subtotal = $this->money->add($subtotal, $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']));
+        }
         $order = DB::transaction(function () use ($request, $data, $items, $subtotal) {
             $order = DB::table('finance_orders')->insertGetId($data + ['number' => 'ORD-'.now()->format('Ymd').'-'.strtoupper(Str::random(6)), 'subtotal' => $subtotal, 'total' => $subtotal, 'ordered_at' => now()->toDateString(), 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
-            foreach ($items as $item) DB::table('finance_order_items')->insert($item + ['order_id' => $order, 'total' => $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']), 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($items as $item) {
+                DB::table('finance_order_items')->insert($item + ['order_id' => $order, 'total' => $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']), 'created_at' => now(), 'updated_at' => now()]);
+            }
 
             return DB::table('finance_orders')->where('id', $order)->first();
         });
@@ -233,7 +266,9 @@ class AdminFinanceController extends Controller
     public function recordPayment(Request $request)
     {
         $data = $request->validate(['client_id' => 'nullable|exists:clients,id', 'user_id' => 'nullable|exists:users,id', 'payment_method_id' => 'nullable|exists:finance_payment_methods,id', 'provider' => 'nullable|string|max:80', 'external_transaction_id' => 'nullable|string|max:190', 'transaction_reference' => 'nullable|string|max:190', 'amount' => 'required|numeric|gt:0', 'currency' => 'required|string|size:3', 'paid_at' => 'nullable|date', 'idempotency_key' => 'nullable|string|max:190']);
-        $payment = FinancePayment::firstOrCreate(['idempotency_key' => $data['idempotency_key'] ?? null], $data + ['reference' => 'PAY-'.now()->format('Ymd').'-'.strtoupper(Str::random(8)), 'status' => 'pending']);
+        $payment = ($data['idempotency_key'] ?? null)
+            ? FinancePayment::firstOrCreate(['idempotency_key' => $data['idempotency_key']], $data + ['reference' => 'PAY-'.now()->format('Ymd').'-'.strtoupper(Str::random(8)), 'status' => 'pending'])
+            : FinancePayment::create($data + ['reference' => 'PAY-'.now()->format('Ymd').'-'.strtoupper(Str::random(8)), 'status' => 'pending']);
 
         return response()->json(['data' => $payment], 201);
     }
@@ -271,6 +306,7 @@ class AdminFinanceController extends Controller
     public function verifyPaymentProof(Request $request, int $id)
     {
         $data = $request->validate(['status' => 'required|in:approved,rejected,additional_evidence_required', 'notes' => 'nullable|string|max:5000']);
+
         return DB::transaction(function () use ($request, $id, $data) {
             $proof = FinancePaymentProof::query()->lockForUpdate()->findOrFail($id);
             abort_if($proof->status === 'approved', 422, 'This payment proof has already been approved.');
@@ -314,7 +350,9 @@ class AdminFinanceController extends Controller
         $data = $request->validate(['payment_id' => 'required|exists:finance_payments,id', 'invoice_id' => 'nullable|exists:finance_invoices,id', 'amount' => 'required|numeric|gt:0', 'currency' => 'required|string|size:3', 'reason' => 'nullable|string|max:5000']);
         $payment = FinancePayment::findOrFail($data['payment_id']);
         $refunded = (string) FinanceRefund::where('payment_id', $payment->id)->whereIn('status', ['requested', 'approved', 'processed'])->sum('amount');
-        if ($this->money->compare($this->money->add($refunded, (string) $data['amount']), (string) $payment->amount) > 0) throw ValidationException::withMessages(['amount' => 'Refund cannot exceed the confirmed payment balance.']);
+        if ($this->money->compare($this->money->add($refunded, (string) $data['amount']), (string) $payment->amount) > 0) {
+            throw ValidationException::withMessages(['amount' => 'Refund cannot exceed the confirmed payment balance.']);
+        }
 
         return response()->json(['data' => FinanceRefund::create($data + ['number' => 'REF-'.now()->format('Ymd').'-'.strtoupper(Str::random(6)), 'requested_by' => $request->user()->id])], 201);
     }
@@ -347,7 +385,9 @@ class AdminFinanceController extends Controller
     public function storeCurrency(Request $request)
     {
         $data = $request->validate(['code' => 'required|string|size:3|unique:finance_currencies,code', 'name' => 'required|string|max:100', 'symbol' => 'required|string|max:8', 'decimal_precision' => 'required|integer|min:0|max:4', 'is_active' => 'boolean', 'is_default' => 'boolean']);
-        if ($data['is_default'] ?? false) FinanceCurrency::query()->update(['is_default' => false]);
+        if ($data['is_default'] ?? false) {
+            FinanceCurrency::query()->update(['is_default' => false]);
+        }
 
         return response()->json(['data' => FinanceCurrency::create([...$data, 'code' => strtoupper($data['code'])])], 201);
     }
@@ -419,7 +459,9 @@ class AdminFinanceController extends Controller
     private function sumCurrency(array $byCurrency, string $key): array
     {
         $values = [];
-        foreach ($byCurrency as $currency => $totals) $values[$currency] = $totals[$key];
+        foreach ($byCurrency as $currency => $totals) {
+            $values[$currency] = $totals[$key];
+        }
 
         return $values;
     }

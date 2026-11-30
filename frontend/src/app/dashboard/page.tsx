@@ -1,3 +1,3 @@
-import { CustomerDashboardPage } from "@/components/customer-auth";
+import { ClientPortalPage } from "@/components/client-portal";
 
-export default function Page() { return <CustomerDashboardPage />; }
+export default function Page() { return <ClientPortalPage />; }
