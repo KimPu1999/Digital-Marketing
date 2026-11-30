@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'theme' => $this->theme,
             'last_login_at' => $this->last_login_at,
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('slug')->values()),
+            'permissions' => $this->when($this->relationLoaded('roles'), fn () => $this->roles->loadMissing('permissions')->flatMap(fn ($role) => $role->permissions->pluck('slug'))->unique()->values()),
         ];
     }
 }

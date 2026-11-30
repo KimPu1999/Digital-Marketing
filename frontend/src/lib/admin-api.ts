@@ -5,7 +5,7 @@ import { csrfHeaders, ensureCsrfCookie } from "@/lib/csrf";
 import { apiOrigin, apiUrl } from "@/lib/api-config";
 
 export type ApiPagination<T> = { data: T[]; meta?: { current_page: number; last_page: number; total: number; per_page: number } };
-export type AdminUser = { id: number; name: string; email: string; roles?: string[] };
+export type AdminUser = { id: number; name: string; email: string; roles?: string[]; permissions?: string[] };
 export type AdminState<T> = { data: T; loading: boolean; error: string | null };
 
 function unavailableMessage(error: unknown): Error {

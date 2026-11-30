@@ -1,5 +1,6 @@
 import { AuditLogsPage, ContentManager, LeadsPage, MediaPage, NavigationPage, RolesPage, SettingsPage, UsersPage } from "@/components/admin";
 import { PagesPage } from "@/components/cms-admin";
+import { CrmPage } from "@/components/crm";
 
 export const instant = false;
 
@@ -9,6 +10,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   const { section } = await params;
   if (contentSections.has(section)) return <ContentManager section={section} />;
   if (section === "leads") return <LeadsPage />;
+  if (["crm", "clients", "companies", "contacts", "deals", "follow-ups", "activities", "consultations", "communications", "notes", "tags", "reports", "settings", "segments", "inquiries", "calendar", "lead-scoring", "lead-sources", "quotations"].includes(section)) return <CrmPage view={section === "crm" ? "dashboard" : section} />;
   if (section === "pages") return <PagesPage />;
   if (section === "media") return <MediaPage />;
   if (section === "navigation") return <NavigationPage />;

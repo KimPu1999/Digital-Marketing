@@ -7,9 +7,30 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { adminLogout, useCurrentAdmin } from "@/lib/admin-api";
 
 type NavigationItem = { label: string; href: string; icon: string; group: string };
+const requiredPermissions: Record<string, string> = { "CRM overview": "crm.read", Clients: "crm.read", Companies: "crm.read", Contacts: "crm.read", Leads: "crm.read", "Contact inquiries": "crm.read", "Sales pipeline": "crm.read", Quotations: "crm.read", "Lead scoring": "crm.read", "Lead sources": "crm.read", "Follow-ups": "crm.read", "CRM calendar": "crm.read", Activities: "crm.read", Consultations: "crm.read", Communications: "crm.read", Notes: "crm.read", Tags: "crm.read", Reports: "crm.read", "CRM settings": "settings.manage", Segments: "crm.read" };
 
 const navigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", icon: "⌂", group: "Workspace" },
+  { label: "CRM overview", href: "/admin/crm", icon: "◉", group: "CRM" },
+  { label: "Clients", href: "/admin/crm/clients", icon: "♙", group: "CRM" },
+  { label: "Companies", href: "/admin/crm/companies", icon: "▦", group: "CRM" },
+  { label: "Contacts", href: "/admin/crm/contacts", icon: "◎", group: "CRM" },
+  { label: "Leads", href: "/admin/crm/leads", icon: "↗", group: "CRM" },
+  { label: "Contact inquiries", href: "/admin/crm/inquiries", icon: "✉", group: "CRM" },
+  { label: "Sales pipeline", href: "/admin/crm/deals", icon: "▥", group: "CRM" },
+  { label: "Quotations", href: "/admin/crm/quotations", icon: "▤", group: "CRM" },
+  { label: "Lead scoring", href: "/admin/crm/lead-scoring", icon: "◒", group: "CRM" },
+  { label: "Lead sources", href: "/admin/crm/lead-sources", icon: "⌁", group: "CRM" },
+  { label: "Follow-ups", href: "/admin/crm/follow-ups", icon: "◷", group: "CRM" },
+  { label: "CRM calendar", href: "/admin/crm/calendar", icon: "□", group: "CRM" },
+  { label: "Activities", href: "/admin/crm/activities", icon: "☷", group: "CRM" },
+  { label: "Consultations", href: "/admin/crm/consultations", icon: "◫", group: "CRM" },
+  { label: "Communications", href: "/admin/crm/communications", icon: "✉", group: "CRM" },
+  { label: "Notes", href: "/admin/crm/notes", icon: "▤", group: "CRM" },
+  { label: "Tags", href: "/admin/crm/tags", icon: "#", group: "CRM" },
+  { label: "Reports", href: "/admin/crm/reports", icon: "▥", group: "CRM" },
+  { label: "CRM settings", href: "/admin/crm/settings", icon: "⚙", group: "CRM" },
+  { label: "Segments", href: "/admin/crm/segments", icon: "◌", group: "CRM" },
   { label: "Leads & inquiries", href: "/admin/leads", icon: "↗", group: "Workspace" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
@@ -67,7 +88,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (admin.error || !admin.data) return <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-center text-sm font-semibold text-slate-500">Unable to load the control center. Please sign in again.</div>;
 
   const active = navigation.find((item) => item.href === pathname) ?? navigation.find((item) => pathname.startsWith(`${item.href}/`));
-  const groups = Array.from(new Set(navigation.map((item) => item.group)));
+  const permissions = new Set(admin.data.permissions ?? []);
+  const visibleNavigation = navigation.filter((item) => { const required = requiredPermissions[item.label]; return !required || permissions.has(required); });
+  const groups = Array.from(new Set(visibleNavigation.map((item) => item.group)));
   function toggleTheme() { const next = !dark; document.documentElement.dataset.theme = next ? "dark" : "light"; window.localStorage.setItem("northstar.theme", next ? "dark" : "light"); window.dispatchEvent(new Event(themeEvent)); }
   function toggleSidebar() { window.localStorage.setItem("northstar.admin.sidebar", collapsed ? "expanded" : "collapsed"); window.dispatchEvent(new Event(sidebarEvent)); }
   async function logout() { await adminLogout().catch(() => undefined); router.replace("/admin/login"); }
@@ -76,7 +99,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     {sidebarOpen && <button aria-label="Close navigation" className="fixed inset-0 z-40 bg-slate-950/30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
     <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "lg:w-20" : "lg:w-64"}`}>
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4"><Link href="/admin" className="flex items-center gap-3" onClick={() => setSidebarOpen(false)}><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-lg font-extrabold text-white">N</span>{!collapsed && <span className="text-lg font-extrabold tracking-[-0.04em]">northstar<span className="text-emerald-600">.</span></span>}</Link><button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar"><X size={18} /></button></div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin navigation">{groups.map((group) => <div key={group} className="mb-5"><p className={`mb-2 px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400 ${collapsed ? "lg:sr-only" : ""}`}>{group}</p><div className="grid gap-1">{navigation.filter((item) => item.group === group).map((item) => { const selected = active?.href === item.href; return <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} onClick={() => setSidebarOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition ${selected ? "bg-emerald-50 text-emerald-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm ${selected ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"}`}>{item.icon}</span>{!collapsed && <span className="truncate">{item.label}</span>}</Link>; })}</div></div>)}</nav>
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin navigation">{groups.map((group) => <div key={group} className="mb-5"><p className={`mb-2 px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400 ${collapsed ? "lg:sr-only" : ""}`}>{group}</p><div className="grid gap-1">{visibleNavigation.filter((item) => item.group === group).map((item) => { const selected = active?.href === item.href; return <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} onClick={() => setSidebarOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition ${selected ? "bg-emerald-50 text-emerald-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm ${selected ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"}`}>{item.icon}</span>{!collapsed && <span className="truncate">{item.label}</span>}</Link>; })}</div></div>)}</nav>
       <div className="border-t border-slate-200 p-3"><button onClick={toggleSidebar} className="hidden w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50 lg:flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen size={16} /> : <><PanelLeftClose size={16} /> Collapse menu</>}</button></div>
     </aside>
     <div className={`min-h-screen transition-[padding] lg:pl-64 ${collapsed ? "lg:pl-20" : ""}`}>

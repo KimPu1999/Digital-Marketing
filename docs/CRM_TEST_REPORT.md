@@ -1,0 +1,5 @@
+# CRM test report
+
+`php artisan test`: 37 passed, 129 assertions. Coverage includes authenticated dashboard access, unauthenticated rejection, idempotent lead conversion, manual lead creation, deal stage history, consultation conflict prevention, lead scoring history and rule management, CSV preview and deduplication, private attachment storage, overdue follow-up scheduling and database notifications, calendar aggregation, quotation price snapshots, currency-safe dashboard aggregation, Sales Representative CRM record scoping, client archive/restore, unified client timeline, explicit customer-account linking and audit logging, existing public lead workflows, authorization, content, media, SEO, and authentication.
+
+`npm run lint`, `npx tsc --noEmit`, and `npm run build` pass. Manual browser testing of external calendar and mail delivery remains pending because those integrations are not configured. Local protected import/export, quotation, calendar, notification, and attachment flows are covered by feature tests and runtime route checks.

@@ -21,12 +21,14 @@ class RolePermissionSeeder extends Seeder
             'leads.read' => 'Read leads', 'leads.manage' => 'Manage leads',
             'pages.read' => 'Read pages', 'pages.manage' => 'Manage pages', 'pages.publish' => 'Publish pages',
             'users.manage' => 'Manage users', 'settings.manage' => 'Manage site settings', 'audit.read' => 'Read audit logs',
+            'crm.read' => 'Read CRM records', 'crm.manage' => 'Manage CRM records', 'crm.convert' => 'Convert CRM leads', 'crm.export' => 'Export CRM records',
         ];
         $permissionModels = collect($permissions)->mapWithKeys(fn ($name, $slug) => [$slug => Permission::firstOrCreate(['slug' => $slug], ['name' => $name])]);
         $roles = [
             'super-admin' => ['name' => 'Super Admin', 'permissions' => array_keys($permissions)],
             'content-editor' => ['name' => 'Content Editor', 'permissions' => ['services.read', 'services.manage', 'packages.read', 'packages.manage', 'portfolio.read', 'portfolio.manage', 'blog.read', 'blog.manage', 'faqs.read', 'faqs.manage', 'testimonials.manage', 'media.manage', 'navigation.manage', 'pages.read', 'pages.manage']],
-            'sales-manager' => ['name' => 'Sales Manager', 'permissions' => ['services.read', 'packages.read', 'portfolio.read', 'blog.read', 'faqs.read', 'leads.read', 'leads.manage']],
+            'sales-manager' => ['name' => 'Sales Manager', 'permissions' => ['services.read', 'packages.read', 'portfolio.read', 'blog.read', 'faqs.read', 'leads.read', 'leads.manage', 'crm.read', 'crm.manage', 'crm.convert', 'crm.export']],
+            'sales-representative' => ['name' => 'Sales Representative', 'permissions' => ['leads.read', 'leads.manage', 'crm.read', 'crm.manage', 'crm.convert', 'crm.export']],
             'content-publisher' => ['name' => 'Content Publisher', 'permissions' => ['pages.read', 'pages.manage', 'pages.publish', 'content.manage']],
             'customer' => ['name' => 'Customer', 'permissions' => []],
         ];

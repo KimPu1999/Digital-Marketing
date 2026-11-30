@@ -1,0 +1,3 @@
+# CRM reporting
+
+The dashboard reports lead counts, qualified leads, clients, opportunities, open pipeline value, weighted pipeline value, won/lost counts, pending and overdue follow-ups, lead status distribution, sources, and recent leads. Currency values are not combined across currencies by conversion. Dashboard filters cover date range, assigned staff ID, source, pipeline, and currency; the reports endpoint supports optional `from` and `to` date boundaries and returns lead, client, opportunity, won-value, and source aggregates. Rich charts, service filters, and PDF output remain future increments.

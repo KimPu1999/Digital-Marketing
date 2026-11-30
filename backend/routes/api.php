@@ -16,6 +16,8 @@ use App\Http\Controllers\Api\PublicContentController;
 use App\Http\Controllers\Api\PublicSettingsController;
 use App\Http\Controllers\Api\PublicPageController;
 use App\Http\Controllers\Api\QuoteRequestController;
+use App\Http\Controllers\Api\AdminCrmController;
+use App\Http\Controllers\Api\AdminCrmOperationsController;
 
 Route::get('/health', static fn () => response()->json([
     'status' => 'ok',
@@ -61,6 +63,39 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::prefix('crm')->middleware('permission:crm.read')->group(function () {
+        Route::get('/dashboard', [AdminCrmController::class, 'dashboardFiltered']);
+        Route::get('/pipelines', [AdminCrmController::class, 'pipelines']);
+        Route::get('/lead-sources', [AdminCrmController::class, 'sources']);
+        Route::get('/reports', [AdminCrmOperationsController::class, 'report']);
+        Route::get('/inquiries', [AdminCrmOperationsController::class, 'inquiries']);
+        Route::get('/calendar', [AdminCrmOperationsController::class, 'calendar']);
+        Route::get('/lead-scoring', [AdminCrmOperationsController::class, 'scoringRules']);
+        Route::patch('/lead-scoring/{id}', [AdminCrmOperationsController::class, 'updateScoringRule'])->middleware('permission:crm.manage');
+        Route::get('/quotations', [AdminCrmOperationsController::class, 'quotations']);
+        Route::post('/quotations', [AdminCrmOperationsController::class, 'storeQuotation'])->middleware('permission:crm.manage');
+        Route::get('/quotations/{id}', [AdminCrmOperationsController::class, 'showQuotation']);
+        Route::patch('/quotations/{id}', [AdminCrmOperationsController::class, 'updateQuotation'])->middleware('permission:crm.manage');
+        Route::get('/settings', [AdminCrmOperationsController::class, 'settings'])->middleware('permission:settings.manage');
+        Route::put('/settings/{key}', [AdminCrmOperationsController::class, 'updateSetting'])->middleware('permission:settings.manage');
+        Route::get('/segments', [AdminCrmOperationsController::class, 'segments']);
+        Route::post('/segments', [AdminCrmOperationsController::class, 'storeSegment'])->middleware('permission:crm.manage');
+        Route::post('/import/{resource}', [AdminCrmOperationsController::class, 'import'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|leads|deals');
+        Route::post('/import/{resource}/preview', [AdminCrmOperationsController::class, 'previewImport'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|leads|deals');
+        Route::post('/attachments', [AdminCrmOperationsController::class, 'upload'])->middleware('permission:crm.manage');
+        Route::get('/attachments/{id}', [AdminCrmOperationsController::class, 'download']);
+        Route::post('/clients/{id}/link-account', [AdminCrmOperationsController::class, 'linkClient'])->middleware('permission:crm.manage');
+        Route::delete('/{resource}/{id}', [AdminCrmOperationsController::class, 'archive'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts');
+        Route::post('/{resource}/{id}/restore', [AdminCrmOperationsController::class, 'restore'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts');
+        Route::get('/timeline/{resource}/{id}', [AdminCrmOperationsController::class, 'timeline'])->where('resource', 'clients|companies|contacts|leads|deals');
+        Route::post('/leads/{id}/score', [AdminCrmController::class, 'score'])->middleware('permission:crm.manage');
+        Route::get('/export/{resource}', [AdminCrmController::class, 'export'])->middleware('permission:crm.export')->where('resource', 'clients|companies|contacts|leads|deals|follow-ups');
+        Route::get('/{resource}', [AdminCrmController::class, 'index'])->where('resource', 'clients|companies|contacts|leads|deals|follow-ups|activities|communications|notes|consultations|tags');
+        Route::get('/{resource}/{id}', [AdminCrmOperationsController::class, 'show'])->where('resource', 'clients|companies|contacts|leads|deals|follow-ups');
+        Route::post('/{resource}', [AdminCrmController::class, 'store'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|leads|deals|follow-ups|activities|communications|notes|consultations|tags');
+        Route::patch('/{resource}/{id}', [AdminCrmController::class, 'update'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|deals|follow-ups');
+        Route::post('/leads/{id}/convert', [AdminCrmController::class, 'convert'])->middleware('permission:crm.convert');
+    });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);
     Route::get('/leads', [AdminLeadController::class, 'leads'])->middleware('permission:leads.read');

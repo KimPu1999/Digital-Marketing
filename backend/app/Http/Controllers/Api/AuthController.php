@@ -59,7 +59,7 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return new UserResource($request->user()->load('roles'));
+        return new UserResource($request->user()->load('roles.permissions'));
     }
 
     public function forgotPassword(ForgotPasswordRequest $request)
@@ -104,7 +104,7 @@ class AuthController extends Controller
             'theme' => ['required', Rule::in(['system', 'light', 'dark'])],
         ]);
         $request->user()->update($data);
-        return new UserResource($request->user()->fresh()->load('roles'));
+        return new UserResource($request->user()->fresh()->load('roles.permissions'));
     }
 
     public function changePassword(Request $request)
@@ -119,7 +119,7 @@ class AuthController extends Controller
     {
         $credentials = ['email' => Str::lower(trim($request->string('email')->toString())), 'password' => $request->string('password')->toString()];
         if (! Auth::attempt($credentials, $request->boolean('remember'))) return response()->json(['message' => 'The provided credentials are incorrect.'], 422);
-        $user = $request->user()->load('roles');
+        $user = $request->user()->load('roles.permissions');
         if (! $user->isActive() || ($administrator ? ! $user->isAdministrator() : $user->isAdministrator())) {
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
@@ -130,6 +130,6 @@ class AuthController extends Controller
         }
         if ($request->hasSession()) $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
-        return new UserResource($user->fresh()->load('roles'));
+        return new UserResource($user->fresh()->load('roles.permissions'));
     }
 }
