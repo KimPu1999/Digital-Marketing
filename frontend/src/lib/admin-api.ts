@@ -9,14 +9,32 @@ export type ApiPagination<T> = { data: T[]; meta?: { current_page: number; last_
 export type AdminUser = { id: number; name: string; email: string; roles?: string[] };
 export type AdminState<T> = { data: T; loading: boolean; error: string | null };
 
+function unavailableMessage(error: unknown): Error {
+  if (error instanceof TypeError && error.message.toLowerCase().includes("fetch")) {
+    return new Error("The admin API is unavailable. Start the Laravel server on port 8000 and try again.");
+  }
+  return error instanceof Error ? error : new Error("The admin request could not be completed.");
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) } });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers: { Accept: "application/json", ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) } });
+  } catch (error) {
+    throw unavailableMessage(error);
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message ?? payload.error ?? `Request failed with ${response.status}.`);
   return payload as T;
 }
 
-export async function csrfCookie() { await fetch(`${API_ORIGIN}/sanctum/csrf-cookie`, { credentials: "include" }); }
+export async function csrfCookie() {
+  try {
+    await fetch(`${API_ORIGIN}/sanctum/csrf-cookie`, { credentials: "include" });
+  } catch (error) {
+    throw unavailableMessage(error);
+  }
+}
 export async function adminLogin(email: string, password: string, remember = false) { await csrfCookie(); return apiRequest<{ data: AdminUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password, remember }) }); }
 export async function adminLogout() { return apiRequest<{ message: string }>("/auth/logout", { method: "POST" }); }
 export async function adminMe() { return apiRequest<{ data: AdminUser }>("/auth/me"); }

@@ -47,7 +47,13 @@ export function usePost(slug: string) { const fallback = previewPosts.find((item
 export function useFaqs() { return usePublicCollection<Partial<(typeof previewFaqs)[number]>, (typeof previewFaqs)[number]>("/content/faqs", previewFaqs, normalizeFaq); }
 
 async function submitRequest(url: string, init: RequestInit): Promise<{ message: string }> {
-  const response = await fetch(url, init);
+  let response: Response;
+  try {
+    response = await fetch(url, init);
+  } catch (error) {
+    if (error instanceof TypeError && error.message.toLowerCase().includes("fetch")) throw new ApiRequestError("The API is unavailable. Please start the backend service and try again.", 0);
+    throw error;
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const fields = Object.fromEntries(Object.entries(payload.errors ?? {}).map(([key, value]) => [key, Array.isArray(value) ? value.map(String) : [String(value)]]));
