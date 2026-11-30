@@ -20,6 +20,7 @@ class AdminUserRequest extends FormRequest
             'password' => [$userId ? 'nullable' : 'required', 'string', 'min:12', 'confirmed'],
             'role_ids' => ['required', 'array', 'min:1'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
+            'status' => ['sometimes', Rule::in(['active', 'suspended', 'archived'])],
         ];
     }
 }

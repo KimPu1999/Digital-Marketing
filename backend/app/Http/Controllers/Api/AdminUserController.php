@@ -17,6 +17,7 @@ class AdminUserController extends Controller
     {
         $query = User::query()->with('roles');
         if ($request->filled('search')) { $term = $request->string('search')->toString(); $query->where(fn ($builder) => $builder->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%")); }
+        if ($request->filled('status')) $query->where('status', $request->string('status')->toString());
         return UserResource::collection($query->latest()->paginate(min(max((int) $request->query('per_page', 20), 1), 100)));
     }
 
@@ -43,6 +44,10 @@ class AdminUserController extends Controller
         $data = $request->validated();
         $roleIds = $data['role_ids'];
         unset($data['role_ids']);
+        $wasSuperAdmin = $model->hasRole('super-admin');
+        $willBeSuperAdmin = Role::whereIn('id', $roleIds)->where('slug', 'super-admin')->exists();
+        abort_if($wasSuperAdmin && ! $willBeSuperAdmin && User::whereHas('roles', fn ($query) => $query->where('slug', 'super-admin'))->count() <= 1, 422, 'The final Super Administrator cannot be removed.');
+        abort_if($wasSuperAdmin && ($data['status'] ?? $model->status) !== 'active' && User::whereHas('roles', fn ($query) => $query->where('slug', 'super-admin'))->where('status', 'active')->count() <= 1, 422, 'The final active Super Administrator cannot be suspended.');
         if (blank($data['password'] ?? null)) unset($data['password']); else $data['password'] = Hash::make($data['password']);
         $model->update($data);
         $model->roles()->sync($roleIds);
@@ -54,6 +59,7 @@ class AdminUserController extends Controller
     {
         abort_if((int) $request->user()->id === $user, 422, 'You cannot delete your own administrator account.');
         $model = User::findOrFail($user);
+        abort_if($model->hasRole('super-admin') && User::whereHas('roles', fn ($query) => $query->where('slug', 'super-admin'))->count() <= 1, 422, 'The final Super Administrator cannot be deleted.');
         $model->delete();
         $this->audit($request, 'user.deleted', $model);
         return response()->json(['data' => null, 'message' => 'Administrator deleted.']);

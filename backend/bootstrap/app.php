@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->alias([
             'permission' => \App\Http\Middleware\EnsurePermission::class,
+            'administrator' => \App\Http\Middleware\EnsureAdministrator::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

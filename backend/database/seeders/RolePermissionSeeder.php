@@ -26,6 +26,7 @@ class RolePermissionSeeder extends Seeder
             'super-admin' => ['name' => 'Super Admin', 'permissions' => array_keys($permissions)],
             'content-editor' => ['name' => 'Content Editor', 'permissions' => ['services.read', 'services.manage', 'packages.read', 'packages.manage', 'portfolio.read', 'portfolio.manage', 'blog.read', 'blog.manage', 'faqs.read', 'faqs.manage', 'testimonials.manage', 'media.manage', 'navigation.manage']],
             'sales-manager' => ['name' => 'Sales Manager', 'permissions' => ['services.read', 'packages.read', 'portfolio.read', 'blog.read', 'faqs.read', 'leads.read', 'leads.manage']],
+            'customer' => ['name' => 'Customer', 'permissions' => []],
         ];
         foreach ($roles as $slug => $definition) {
             $role = Role::firstOrCreate(['slug' => $slug], ['name' => $definition['name']]);

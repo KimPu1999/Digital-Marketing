@@ -42,15 +42,22 @@ Route::post('/quote-requests', [QuoteRequestController::class, 'store'])->middle
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:admin-login');
+    Route::post('/admin-login', [AuthController::class, 'login'])->middleware('throttle:admin-login');
+    Route::post('/customer-login', [AuthController::class, 'customerLogin'])->middleware('throttle:public-leads');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:public-leads');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:admin-login');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:admin-login');
+    Route::get('/email/verify/{id}', [AuthController::class, 'verifyEmail'])->name('verification.verify');
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/email/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:public-leads');
+        Route::put('/profile', [AuthController::class, 'updateProfile']);
+        Route::put('/password', [AuthController::class, 'changePassword']);
     });
 });
 
-Route::prefix('admin')->middleware('auth:sanctum')->group(function () {
+Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);
     Route::get('/leads', [AdminLeadController::class, 'leads'])->middleware('permission:leads.read');

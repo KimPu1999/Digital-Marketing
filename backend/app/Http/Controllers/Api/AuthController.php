@@ -7,25 +7,44 @@ use App\Http\Requests\ForgotPasswordRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\ResetPasswordRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Role;
+use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
     public function login(LoginRequest $request)
     {
-        if (! Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) return response()->json(['message' => 'The provided credentials are incorrect.'], 422);
-        $request->session()->regenerate();
-        if (! $request->user()->roles()->exists()) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-            abort(403, 'This account is not authorized for administrator access.');
-        }
-        return new UserResource($request->user()->load('roles'));
+        return $this->authenticate($request, true);
+    }
+
+    public function customerLogin(LoginRequest $request)
+    {
+        return $this->authenticate($request, false);
+    }
+
+    public function register(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'company_name' => ['nullable', 'string', 'max:255'],
+            'terms' => ['accepted'],
+        ]);
+        $data['email'] = Str::lower(trim($data['email']));
+        unset($data['terms']);
+        $user = User::create($data + ['status' => 'active']);
+        $customerRole = Role::firstOrCreate(['slug' => 'customer'], ['name' => 'Customer']);
+        $user->roles()->sync([$customerRole->id]);
+        $user->sendEmailVerificationNotification();
+        return UserResource::make($user->load('roles'))->additional(['message' => 'Account created. Check your email to verify your address.'])->response()->setStatusCode(201);
     }
 
     public function logout(Request $request)
@@ -36,20 +55,77 @@ class AuthController extends Controller
         return response()->json(['data' => null, 'message' => 'Signed out.']);
     }
 
-    public function me(Request $request) { return new UserResource($request->user()->load('roles')); }
+    public function me(Request $request)
+    {
+        return new UserResource($request->user()->load('roles'));
+    }
 
     public function forgotPassword(ForgotPasswordRequest $request)
     {
-        $status = Password::sendResetLink($request->only('email'));
-        return response()->json(['message' => $status === Password::RESET_LINK_SENT ? 'If the account exists, a reset link has been sent.' : 'Unable to send a reset link.'], $status === Password::RESET_LINK_SENT ? 200 : 422);
+        Password::sendResetLink(['email' => Str::lower(trim($request->string('email')->toString()))]);
+        return response()->json(['message' => 'If the account exists, a reset link has been sent.']);
     }
 
     public function resetPassword(ResetPasswordRequest $request)
     {
-        $status = Password::reset($request->validated(), function ($user, $password) {
-            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+        $status = Password::reset($request->validated(), function (User $user, string $password): void {
+            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60), 'password_changed_at' => now()])->save();
             event(new PasswordReset($user));
         });
         return response()->json(['message' => $status === Password::PASSWORD_RESET ? 'Password reset.' : 'Unable to reset the password.'], $status === Password::PASSWORD_RESET ? 200 : 422);
+    }
+
+    public function verifyEmail(Request $request, int $id)
+    {
+        abort_unless($request->hasValidSignature(), 403, 'The verification link is invalid or expired.');
+        $user = User::findOrFail($id);
+        abort_unless(hash_equals(sha1($user->getEmailForVerification()), (string) $request->query('hash')), 403, 'The verification link is invalid or expired.');
+        if (! $user->hasVerifiedEmail()) $user->markEmailAsVerified();
+        return redirect()->to(rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/') . '/verify-email?verified=1');
+    }
+
+    public function resendVerification(Request $request)
+    {
+        abort_if($request->user()->hasVerifiedEmail(), 422, 'Email address is already verified.');
+        $request->user()->sendEmailVerificationNotification();
+        return response()->json(['message' => 'Verification email sent.']);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'company_name' => ['nullable', 'string', 'max:255'],
+            'timezone' => ['required', 'timezone'],
+            'language' => ['required', 'string', 'max:10'],
+            'theme' => ['required', Rule::in(['system', 'light', 'dark'])],
+        ]);
+        $request->user()->update($data);
+        return new UserResource($request->user()->fresh()->load('roles'));
+    }
+
+    public function changePassword(Request $request)
+    {
+        $data = $request->validate(['current_password' => ['required', 'current_password:web'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
+        $request->user()->forceFill(['password' => $data['password'], 'password_changed_at' => now()])->save();
+        $request->session()->regenerate();
+        return response()->json(['message' => 'Password changed successfully.']);
+    }
+
+    private function authenticate(LoginRequest $request, bool $administrator)
+    {
+        $credentials = ['email' => Str::lower(trim($request->string('email')->toString())), 'password' => $request->string('password')->toString()];
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) return response()->json(['message' => 'The provided credentials are incorrect.'], 422);
+        $user = $request->user()->load('roles');
+        if (! $user->isActive() || ($administrator ? ! $user->isAdministrator() : $user->isAdministrator())) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return response()->json(['message' => 'This account is not authorized for this sign-in area.'], 403);
+        }
+        $request->session()->regenerate();
+        $user->forceFill(['last_login_at' => now()])->save();
+        return new UserResource($user->fresh()->load('roles'));
     }
 }

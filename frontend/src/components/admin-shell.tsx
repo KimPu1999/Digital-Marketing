@@ -43,7 +43,7 @@ function getExpandedSidebar() { return false; }
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const login = pathname === "/admin/login";
+  const login = ["/admin/login", "/admin/forgot-password", "/admin/reset-password"].includes(pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const dark = useSyncExternalStore((callback) => subscribeToPreference(themeEvent, callback), getDarkTheme, getLightTheme);
   const collapsed = useSyncExternalStore((callback) => subscribeToPreference(sidebarEvent, callback), getCollapsed, getExpandedSidebar);
