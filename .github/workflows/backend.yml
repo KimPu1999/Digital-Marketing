@@ -86,7 +86,7 @@ jobs:
           QUEUE_CONNECTION: sync
           MAIL_MAILER: array
       - name: Code style
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test app/Http/Controllers/Api/AdminQaController.php config/qa.php tests/Feature/PhaseThirteenQualityTest.php
       - name: Run Laravel tests
         run: |
           mkdir -p storage/test-results

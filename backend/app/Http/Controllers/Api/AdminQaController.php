@@ -135,6 +135,7 @@ class AdminQaController extends Controller
         }
 
         $pattern = $prefix ? $directory.'/'.$prefix.'*.json' : $directory.'/*.json';
+
         return glob($pattern) ?: [];
     }
 }

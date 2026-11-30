@@ -1,0 +1,1 @@
+* * * * * northstar cd /srv/northstar/current/backend && /usr/bin/php artisan schedule:run >> /var/log/northstar-scheduler.log 2>&1

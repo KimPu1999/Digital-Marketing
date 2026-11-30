@@ -14,3 +14,6 @@ Browser automation, screenshot comparison, axe, Lighthouse, and device emulation
 ## Required verification matrix
 
 Run the following in a networked browser environment before release: 360px, 390px, 768px, 1024px, 1280px, 1440px, and 1920px widths. Check public header/menu behavior, forms, cards, detail pages, admin sidebar/drawers, modals, tables, focus order, reduced motion, and dark mode. Record screenshots and axe findings in the release report.
+# Phase 13 verification note
+
+Automated frontend lint, TypeScript, contract checks, and production build passed. Visual responsive verification across device sizes remains a staging/manual task and is not claimed as complete.
