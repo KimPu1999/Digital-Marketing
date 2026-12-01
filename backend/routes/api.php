@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\AdminProjectController;
 use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSecurityGovernanceController;
 use App\Http\Controllers\Api\AdminOperationsController;
+use App\Http\Controllers\Api\AdminGrowthController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
@@ -37,6 +38,7 @@ Route::get('/health', static fn () => response()->json([
 ]));
 Route::get('/health/live', static fn () => response()->json(['status' => 'ok']));
 Route::get('/health/ready', [AdminOperationsController::class, 'health']);
+Route::get('/tenant/branding', [AdminGrowthController::class, 'publicBranding']);
 
 Route::post('/performance/web-vitals', [AdminPerformanceController::class, 'recordWebVitals'])->middleware('throttle:performance-web-vitals');
 
@@ -507,6 +509,36 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/readiness', [AdminOperationsController::class, 'readiness']);
         Route::put('/readiness/{key}', [AdminOperationsController::class, 'upsertReadiness'])->middleware('permission:launch.readiness.manage');
         Route::post('/approvals', [AdminOperationsController::class, 'approveLaunch'])->middleware('permission:launch.approve');
+    });
+    Route::prefix('growth')->middleware('permission:growth.analytics.view')->group(function () {
+        Route::get('/overview', [AdminGrowthController::class, 'growth']);
+        Route::get('/usage', [AdminGrowthController::class, 'usage'])->middleware('permission:subscriptions.usage.view');
+        Route::post('/usage', [AdminGrowthController::class, 'recordUsage'])->middleware('permission:subscriptions.usage.view');
+        Route::get('/commissions', [AdminGrowthController::class, 'commissions'])->middleware('permission:commissions.view');
+    });
+    Route::prefix('white-label')->middleware('permission:white-label.view')->group(function () {
+        Route::get('/branding/{clientId}', [AdminGrowthController::class, 'branding'])->middleware('permission:white-label.view')->whereNumber('clientId');
+        Route::put('/branding/{clientId}', [AdminGrowthController::class, 'updateBranding'])->middleware('permission:white-label.manage')->whereNumber('clientId');
+        Route::get('/branding/{clientId}/history', [AdminGrowthController::class, 'brandingHistory'])->middleware('permission:white-label.view')->whereNumber('clientId');
+        Route::get('/domains', [AdminGrowthController::class, 'domains'])->middleware('permission:domains.manage');
+        Route::post('/domains', [AdminGrowthController::class, 'storeDomain'])->middleware('permission:domains.manage');
+        Route::post('/domains/{domain}/verify', [AdminGrowthController::class, 'verifyDomain'])->middleware('permission:domains.verify');
+        Route::get('/localization/{clientId}', [AdminGrowthController::class, 'localization'])->middleware('permission:white-label.view')->whereNumber('clientId');
+        Route::put('/localization/{clientId}', [AdminGrowthController::class, 'updateLocalization'])->middleware('permission:white-label.manage')->whereNumber('clientId');
+    });
+    Route::prefix('global')->middleware('permission:currencies.manage')->group(function () {
+        Route::get('/languages', [AdminGrowthController::class, 'languages']);
+        Route::get('/translations', [AdminGrowthController::class, 'translations']);
+        Route::post('/translations', [AdminGrowthController::class, 'storeTranslation'])->middleware('permission:translations.manage');
+        Route::get('/currencies', [AdminGrowthController::class, 'currencies']);
+        Route::get('/exchange-rates', [AdminGrowthController::class, 'exchangeRates']);
+        Route::post('/exchange-rates', [AdminGrowthController::class, 'storeExchangeRate'])->middleware('permission:exchange-rates.manage');
+    });
+    Route::prefix('partners')->middleware('permission:partners.view')->group(function () {
+        Route::get('/', [AdminGrowthController::class, 'partners']);
+        Route::post('/', [AdminGrowthController::class, 'storePartner'])->middleware('permission:partners.manage');
+        Route::post('/referral-links', [AdminGrowthController::class, 'storeReferralLink'])->middleware('permission:referrals.manage');
+        Route::post('/referral-links/{link}/events', [AdminGrowthController::class, 'recordReferralEvent'])->middleware('permission:referrals.manage');
     });
     Route::get('/content/{resource}', [AdminContentController::class, 'index']);
     Route::post('/content/{resource}', [AdminContentController::class, 'store']);
