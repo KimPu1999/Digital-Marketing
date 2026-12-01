@@ -33,6 +33,8 @@ class AdminAuthorizationFixTest extends TestCase
         $this->assertGreaterThanOrEqual(count(PermissionRegistry::definitions()), $result['permission_count']);
         $this->assertDatabaseHas('permission_role', ['role_id' => $customRole->id, 'permission_id' => $customPermission->id]);
         $this->assertTrue(Role::where('slug', 'super-admin')->firstOrFail()->permissions()->where('slug', 'marketing.read')->exists());
+        $this->assertTrue(Role::where('slug', 'super-admin')->firstOrFail()->permissions()->where('slug', 'platform.dashboard.view')->exists());
+        $this->assertTrue(Role::where('slug', 'super-admin')->firstOrFail()->permissions()->where('slug', 'platform.tenants.view')->exists());
     }
 
     public function test_admin_login_requires_verified_active_administrator_and_returns_permissions(): void
