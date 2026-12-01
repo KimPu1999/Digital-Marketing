@@ -477,6 +477,12 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/banking/accounts/{id}/status', [AdminFinanceController::class, 'updateBankAccountStatus'])->middleware('permission:finance.banking.manage')->whereNumber('id');
         Route::get('/revenue/overview', [AdminFinanceController::class, 'revenueOverview'])->middleware('permission:finance.revenue.read');
         Route::get('/revenue-overview', [AdminFinanceController::class, 'revenueOverview'])->middleware('permission:finance.revenue.read');
+        Route::get('/planning/overview', [AdminFinanceController::class, 'planningOverview'])->middleware('permission:finance.planning.read');
+        Route::get('/planning/budgets', [AdminFinanceController::class, 'planningBudgets'])->middleware('permission:finance.planning.read');
+        Route::post('/planning/budgets', [AdminFinanceController::class, 'storePlanningBudget'])->middleware('permission:finance.planning.manage');
+        Route::post('/planning/budgets/{id}/submit', [AdminFinanceController::class, 'submitPlanningBudget'])->middleware('permission:finance.planning.manage')->whereNumber('id');
+        Route::post('/planning/budgets/{id}/approve', [AdminFinanceController::class, 'approvePlanningBudget'])->middleware('permission:finance.planning.approve')->whereNumber('id');
+        Route::post('/planning/budgets/{id}/activate', [AdminFinanceController::class, 'activatePlanningBudget'])->middleware('permission:finance.planning.manage')->whereNumber('id');
     });
     Route::prefix('analytics')->middleware('permission:analytics.dashboard.view')->group(function () {
         Route::get('/dashboard', [AdminBusinessIntelligenceController::class, 'dashboard']);

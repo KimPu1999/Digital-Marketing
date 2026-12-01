@@ -18,6 +18,7 @@ use App\Models\FinancePaymentAllocation;
 use App\Models\FinancePaymentMethod;
 use App\Models\FinancePaymentProof;
 use App\Models\FinancePaymentVerification;
+use App\Models\FinancePlanningBudget;
 use App\Models\FinanceRefund;
 use App\Models\FinanceSubscription;
 use App\Models\FinanceTaxRate;
@@ -34,6 +35,7 @@ use App\Services\FinanceSupplierService;
 use App\Services\FinanceReceivableService;
 use App\Services\FinanceBankAccountService;
 use App\Services\FinanceRevenueService;
+use App\Services\FinancePlanningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -41,7 +43,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService, private readonly FinancePlanningService $planningService) {}
 
     public function dashboard(Request $request)
     {
@@ -617,6 +619,72 @@ class AdminFinanceController extends Controller
     {
         $data = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
         return response()->json(['data' => $this->revenueService->overview($data)]);
+    }
+
+    public function planningOverview(Request $request)
+    {
+        $data = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
+        return response()->json(['data' => $this->planningService->overview($data)]);
+    }
+
+    public function planningBudgets(Request $request)
+    {
+        $data = $request->validate(['fiscal_year' => 'nullable|integer|min:2000|max:2100', 'status' => 'nullable|in:draft,submitted,approved,active,rejected,archived', 'currency' => 'nullable|string|size:3', 'per_page' => 'nullable|integer|min:1|max:100']);
+        return response()->json(['data' => $this->planningService->budgets($data)]);
+    }
+
+    public function storePlanningBudget(Request $request)
+    {
+        $data = $request->validate([
+            'reference' => 'nullable|string|max:80|unique:finance_planning_budgets,reference',
+            'name' => 'required|string|max:180',
+            'budget_type' => 'required|in:revenue,opex,capex,workforce,department,cost_center,project,campaign,procurement,cash',
+            'fiscal_year' => 'required|integer|min:2000|max:2100',
+            'period_start' => 'required|date',
+            'period_end' => 'required|date|after_or_equal:period_start',
+            'currency' => 'required|string|size:3',
+            'owner_id' => 'nullable|exists:users,id',
+            'department' => 'nullable|string|max:120',
+            'cost_center' => 'nullable|string|max:120',
+            'control_policy' => 'nullable|in:advisory,soft,hard',
+            'description' => 'nullable|string|max:5000',
+            'lines' => 'required|array|min:1',
+            'lines.*.category' => 'required|string|max:160',
+            'lines.*.account_reference' => 'nullable|string|max:120',
+            'lines.*.project_id' => 'nullable|exists:projects,id',
+            'lines.*.campaign_id' => 'nullable|exists:marketing_campaigns,id',
+            'lines.*.service_id' => 'nullable|exists:services,id',
+            'lines.*.cost_center' => 'nullable|string|max:120',
+            'lines.*.period_start' => 'required|date',
+            'lines.*.period_end' => 'required|date|after_or_equal:lines.*.period_start',
+            'lines.*.quantity' => 'nullable|numeric|min:0',
+            'lines.*.unit_cost' => 'nullable|numeric|min:0',
+            'lines.*.amount' => 'required|numeric|min:0',
+            'lines.*.assumption' => 'nullable|string|max:3000',
+            'lines.*.notes' => 'nullable|string|max:3000',
+        ]);
+        return response()->json(['data' => $this->planningService->createDraft($data, (int) $request->user()->id)], 201);
+    }
+
+    public function submitPlanningBudget(Request $request, int $id)
+    {
+        $data = $request->validate(['reason' => 'nullable|string|max:2000']);
+        $budget = FinancePlanningBudget::findOrFail($id);
+        return response()->json(['data' => $this->planningService->submit($budget, (int) $request->user()->id, $data['reason'] ?? null)]);
+    }
+
+    public function approvePlanningBudget(Request $request, int $id)
+    {
+        $data = $request->validate(['reason' => 'nullable|string|max:2000']);
+        $budget = FinancePlanningBudget::findOrFail($id);
+        return response()->json(['data' => $this->planningService->approve($budget, (int) $request->user()->id, $data['reason'] ?? null)]);
+    }
+
+    public function activatePlanningBudget(Request $request, int $id)
+    {
+        $data = $request->validate(['reason' => 'nullable|string|max:2000']);
+        $budget = FinancePlanningBudget::findOrFail($id);
+        return response()->json(['data' => $this->planningService->activate($budget, (int) $request->user()->id, $data['reason'] ?? null)]);
     }
 
     public function storeBankAccount(Request $request)

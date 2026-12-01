@@ -15,6 +15,7 @@ Object.assign(requiredPermissions, { "Service assignments": "services.manage" })
 Object.assign(requiredPermissions, { "Outstanding invoices": "finance.receivables.read", "Receivables aging": "finance.receivables.read" });
 Object.assign(requiredPermissions, { "Bank accounts": "finance.banking.read" });
 Object.assign(requiredPermissions, { "Revenue overview": "finance.revenue.read" });
+Object.assign(requiredPermissions, { "FP&A overview": "finance.planning.read", "Annual budgets": "finance.planning.read" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -156,6 +157,8 @@ const navigation: NavigationItem[] = [
   { label: "Billing settings", href: "/admin/finance/settings", icon: "⚙", group: "Finance" },
   { label: "Bank accounts", href: "/admin/finance/banking/accounts", icon: "▣", group: "Banking" },
   { label: "Revenue overview", href: "/admin/finance/revenue-overview", icon: "↗", group: "Finance" },
+  { label: "FP&A overview", href: "/admin/finance/planning-overview", icon: "◒", group: "Financial planning" },
+  { label: "Annual budgets", href: "/admin/finance/planning-budgets", icon: "▦", group: "Financial planning" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },
