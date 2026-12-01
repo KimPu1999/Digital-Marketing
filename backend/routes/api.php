@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\AdminProjectController;
 use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSecurityGovernanceController;
 use App\Http\Controllers\Api\AdminOperationsController;
+use App\Http\Controllers\Api\SaasOperationsController;
 use App\Http\Controllers\Api\AdminGrowthController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
@@ -666,6 +667,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/readiness', [AdminOperationsController::class, 'readiness']);
         Route::put('/readiness/{key}', [AdminOperationsController::class, 'upsertReadiness'])->middleware('permission:launch.readiness.manage');
         Route::post('/approvals', [AdminOperationsController::class, 'approveLaunch'])->middleware('permission:launch.approve');
+    });
+    Route::prefix('saas-operations')->middleware('permission:operations.dashboard.view')->group(function () {
+        Route::get('/overview', [SaasOperationsController::class, 'overview']);
     });
     Route::prefix('growth')->middleware('permission:growth.analytics.view')->group(function () {
         Route::get('/overview', [AdminGrowthController::class, 'growth']);
