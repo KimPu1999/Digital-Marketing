@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\AdminOperationsController;
 use App\Http\Controllers\Api\AdminGrowthController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
+use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
@@ -137,6 +138,12 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::prefix('platform')->middleware('permission:platform.dashboard.view')->group(function () {
+        Route::get('/overview', [PlatformAdminController::class, 'overview']);
+        Route::get('/tenants', [PlatformAdminController::class, 'tenants'])->middleware('permission:platform.tenants.view');
+        Route::post('/tenants', [PlatformAdminController::class, 'storeTenant'])->middleware('permission:platform.tenants.create');
+        Route::patch('/tenants/{client}', [PlatformAdminController::class, 'updateTenant'])->middleware('permission:platform.tenants.update')->whereNumber('client');
+    });
     Route::prefix('websites')->middleware('permission:websites.view')->group(function () {
         Route::get('/dashboard', [AdminWebsiteBuilderController::class, 'dashboard']);
         Route::get('/', [AdminWebsiteBuilderController::class, 'websites']);

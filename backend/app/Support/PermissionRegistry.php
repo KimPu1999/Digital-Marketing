@@ -223,7 +223,8 @@ final class PermissionRegistry
             'unified.search.view' => 'Search authorized unified records',
         ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $commercePermissions + $operationsPermissions + $unifiedPermissions + $legacy + $definitions;
+        $platformPermissions = ['platform.dashboard.view' => 'View platform dashboard', 'platform.tenants.view' => 'View platform tenants', 'platform.tenants.create' => 'Create platform tenants', 'platform.tenants.update' => 'Update platform tenants', 'platform.tenants.suspend' => 'Suspend platform tenants', 'platform.users.view' => 'View platform users', 'platform.billing.view' => 'View platform billing', 'platform.reports.export' => 'Export platform reports'];
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $commercePermissions + $operationsPermissions + $unifiedPermissions + $platformPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
