@@ -1,3 +1,3 @@
-import { DashboardPage } from "@/components/admin";
+import { EnterpriseDashboard } from "@/components/enterprise-dashboard";
 
-export default function Page() { return <DashboardPage />; }
+export default function Page() { return <EnterpriseDashboard />; }
