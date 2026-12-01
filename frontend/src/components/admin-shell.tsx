@@ -19,6 +19,7 @@ Object.assign(requiredPermissions, { "FP&A overview": "finance.planning.read", "
 Object.assign(requiredPermissions, { "Accounting overview": "finance.accounting.read", "Chart of accounts": "finance.accounting.read", "Journal entries": "finance.accounting.read", "Trial balance": "finance.accounting.read", "Profit & loss": "finance.accounting.read", "Balance sheet": "finance.accounting.read" });
 Object.assign(requiredPermissions, { "Tax overview": "finance.tax.view", "Tax jurisdictions": "finance.tax.jurisdictions.manage", "Tax registrations": "finance.tax.registrations.manage", "Tax codes": "finance.tax.view", "Tax transactions": "finance.tax.transactions.read" });
 Object.assign(requiredPermissions, { "Fixed asset overview": "finance.assets.view", "Asset register": "finance.assets.view", "Asset categories": "finance.assets.categories.manage", "Asset depreciation": "finance.assets.depreciation.view", "Asset assignments": "finance.assets.view", "Inventory overview": "finance.inventory.view", "Inventory items": "finance.inventory.items.manage", "Inventory warehouses": "finance.inventory.warehouses.manage", "Inventory movements": "finance.inventory.view" });
+Object.assign(requiredPermissions, { "Group finance overview": "finance.group.view", "Legal entities": "finance.group.view", "Ownership structure": "finance.group.view", "Reporting groups": "finance.group.view", "Group chart of accounts": "finance.group.view", "Group account mappings": "finance.group.view", "Intercompany overview": "finance.intercompany.view", "Intercompany agreements": "finance.intercompany.view", "Intercompany transactions": "finance.intercompany.view", "Exchange rate registry": "finance.group.view", "Currency management": "finance.group.view", "Consolidation overview": "finance.group.view", "Treasury overview": "finance.treasury.view" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -173,6 +174,19 @@ const navigation: NavigationItem[] = [
   { label: "Trial balance", href: "/admin/finance/accounting-trial-balance", icon: "▥", group: "Accounting" },
   { label: "Profit & loss", href: "/admin/finance/accounting-profit-loss", icon: "↗", group: "Accounting" },
   { label: "Balance sheet", href: "/admin/finance/accounting-balance-sheet", icon: "▤", group: "Accounting" },
+  { label: "Group finance overview", href: "/admin/finance/group-overview", icon: "◉", group: "Group finance" },
+  { label: "Legal entities", href: "/admin/finance/legal-entities", icon: "♙", group: "Group finance" },
+  { label: "Ownership structure", href: "/admin/finance/ownership-structure", icon: "⌘", group: "Group finance" },
+  { label: "Reporting groups", href: "/admin/finance/reporting-groups", icon: "▦", group: "Group finance" },
+  { label: "Group chart of accounts", href: "/admin/finance/group-accounts", icon: "▤", group: "Group finance" },
+  { label: "Group account mappings", href: "/admin/finance/group-mappings", icon: "↔", group: "Group finance" },
+  { label: "Intercompany overview", href: "/admin/finance/intercompany-overview", icon: "◌", group: "Intercompany accounting" },
+  { label: "Intercompany agreements", href: "/admin/finance/intercompany-agreements", icon: "▱", group: "Intercompany accounting" },
+  { label: "Intercompany transactions", href: "/admin/finance/intercompany-transactions", icon: "≡", group: "Intercompany accounting" },
+  { label: "Exchange rate registry", href: "/admin/finance/exchange-rates", icon: "$", group: "Currency management" },
+  { label: "Currency management", href: "/admin/finance/currency-management", icon: "%", group: "Currency management" },
+  { label: "Consolidation overview", href: "/admin/finance/consolidation-overview", icon: "▥", group: "Consolidation" },
+  { label: "Treasury overview", href: "/admin/finance/treasury-overview", icon: "₿", group: "Global treasury" },
   { label: "Fixed asset overview", href: "/admin/finance/fixed-assets-overview", icon: "▣", group: "Fixed assets" },
   { label: "Asset register", href: "/admin/finance/asset-register", icon: "▤", group: "Fixed assets" },
   { label: "Asset categories", href: "/admin/finance/asset-categories", icon: "#", group: "Fixed assets" },

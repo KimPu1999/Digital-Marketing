@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminGet, adminMutate } from "@/lib/admin-api";
 import { AdminPageLayout, EmptyState, ErrorState, LoadingSkeleton, StatCard, StatusIndicator, adminControlClass } from "@/components/admin-ui";
+import { GroupFinancePage } from "@/components/finance-group";
 
 type MoneyMap = Record<string, string>;
 type FinanceData = { kpis: Record<string, string | number | null | MoneyMap>; by_currency: Record<string, Record<string, string>>; aging?: Record<string, Record<string, string>>; trends?: { month: string; payments: string; expenses: string }[]; definitions?: Record<string, string>; currency_warning?: string | null; filters?: { timezone?: string } };
@@ -18,7 +19,17 @@ export function FinancePage({ view = "dashboard" }: { view?: string }) {
   const [revision, setRevision] = useState(0); const [packageDialog, setPackageDialog] = useState(false);
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [currency, setCurrency] = useState("");
   const isDashboard = view === "dashboard" || view === "reports";
+  const isMultiEntityView = ["group-overview", "legal-entities", "ownership-structure", "reporting-groups", "group-accounts", "group-mappings", "intercompany-overview", "intercompany-agreements", "intercompany-transactions", "exchange-rates", "currency-management", "consolidation-overview", "treasury-overview"].includes(view);
   const path = useMemo(() => {
+    if (view === "intercompany-overview") return "/admin/finance/intercompany/dashboard";
+    if (view === "treasury-overview") return "/admin/finance/treasury/dashboard";
+    if (view === "group-overview" || view === "consolidation-overview" || view === "currency-management") return "/admin/finance/group/dashboard";
+    if (view === "legal-entities") return "/admin/finance/entities";
+    if (view === "ownership-structure") return "/admin/finance/ownership-relationships";
+    if (view === "reporting-groups" || view === "group-accounts" || view === "group-mappings") return "/admin/finance/reporting-groups";
+    if (view === "intercompany-agreements") return "/admin/finance/intercompany/agreements";
+    if (view === "intercompany-transactions") return "/admin/finance/intercompany/transactions";
+    if (view === "exchange-rates") return "/admin/finance/exchange-rates";
     if (view === "planning-overview") return "/admin/finance/planning/overview";
     if (view === "planning-budgets") return "/admin/finance/planning/budgets";
     if (view === "accounting-overview") return "/admin/finance/accounting/overview";
@@ -48,6 +59,7 @@ export function FinancePage({ view = "dashboard" }: { view?: string }) {
   useEffect(() => { let active = true; void (async () => { await Promise.resolve(); if (!active) return; setLoading(true); setError(null); try { const response = await adminGet<Envelope<unknown>>(path); if (active) setData(response.data); } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : "Unable to load finance data."); } finally { if (active) setLoading(false); } })(); return () => { active = false; }; }, [path, revision]);
   if (loading) return <LoadingSkeleton rows={5} />;
   if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
+  if (isMultiEntityView) return <GroupFinancePage view={view} data={data} onSaved={() => setRevision((value) => value + 1)} />;
   if (isDashboard) return <FinanceDashboard data={data as FinanceData} from={from} to={to} currency={currency} onFromChange={setFrom} onToChange={setTo} onCurrencyChange={setCurrency} />;
   if (view === "pricing") { const pricing = data as { packages?: Row[]; services?: Row[] }; return <AdminPageLayout><PageIntro title="Pricing" description="Published and internal pricing records remain backed by the finance tables." /><div className="mt-6 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-extrabold">Packages</h2><FinanceTable rows={pricing.packages ?? []} /></section><section><h2 className="mb-3 font-extrabold">Services</h2><FinanceTable rows={pricing.services ?? []} /></section></div></AdminPageLayout>; }
   if (view === "planning-overview") return <PlanningOverview data={data as PlanningData} />;
