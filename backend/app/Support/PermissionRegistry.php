@@ -211,8 +211,14 @@ final class PermissionRegistry
             'commerce.promotions.approve' => 'Approve commerce promotions', 'commerce.promotions.publish' => 'Publish commerce promotions',
             'commerce.analytics.view' => 'View commerce analytics',
         ];
+        $operationsPermissions = [
+            'operations.dashboard.view' => 'View operations dashboard', 'operations.resources.view' => 'View resource planning',
+            'operations.resources.manage' => 'Manage tentative resource allocations', 'operations.resources.approve' => 'Confirm resource allocations',
+            'operations.requests.view' => 'View marketing requests', 'operations.requests.manage' => 'Manage marketing requests',
+            'operations.requests.approve' => 'Review marketing requests', 'operations.capacity.view' => 'View capacity analytics',
+        ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $commercePermissions + $legacy + $definitions;
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $commercePermissions + $operationsPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */

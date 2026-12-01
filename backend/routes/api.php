@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AdminSeoIntelligenceController;
 use App\Http\Controllers\Api\AdminSocialController;
 use App\Http\Controllers\Api\AdminWebsiteBuilderController;
 use App\Http\Controllers\Api\AdminCommerceController;
+use App\Http\Controllers\Api\AdminResourcePlanningController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -216,6 +217,15 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/promotions', [AdminCommerceController::class, 'storePromotion'])->middleware('permission:commerce.promotions.manage');
         Route::post('/promotions/{promotion}/submit', [AdminCommerceController::class, 'submitPromotion'])->middleware('permission:commerce.promotions.approve')->whereNumber('promotion');
         Route::post('/promotions/{promotion}/publish', [AdminCommerceController::class, 'publishPromotion'])->middleware('permission:commerce.promotions.publish')->whereNumber('promotion');
+    });
+    Route::prefix('operations')->middleware('permission:operations.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminResourcePlanningController::class, 'dashboard']);
+        Route::get('/allocations', [AdminResourcePlanningController::class, 'allocations'])->middleware('permission:operations.resources.view');
+        Route::post('/allocations', [AdminResourcePlanningController::class, 'storeAllocation'])->middleware('permission:operations.resources.manage');
+        Route::post('/allocations/{allocation}/confirm', [AdminResourcePlanningController::class, 'confirmAllocation'])->middleware('permission:operations.resources.approve')->whereNumber('allocation');
+        Route::get('/requests', [AdminResourcePlanningController::class, 'requests'])->middleware('permission:operations.requests.view');
+        Route::post('/requests', [AdminResourcePlanningController::class, 'storeRequest'])->middleware('permission:operations.requests.manage');
+        Route::post('/requests/{requestId}/submit', [AdminResourcePlanningController::class, 'submitRequest'])->middleware('permission:operations.requests.approve')->whereNumber('requestId');
     });
     Route::prefix('crm')->middleware('permission:crm.read')->group(function () {
         Route::get('/dashboard', [AdminCrmController::class, 'dashboardFiltered']);
