@@ -236,7 +236,16 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/utm-links', [AdminMarketingController::class, 'storeUtmLink'])->middleware('permission:marketing.utm.manage');
         Route::get('/automations', [AdminMarketingController::class, 'automations']);
         Route::post('/automations', [AdminMarketingController::class, 'storeAutomation'])->middleware('permission:marketing.automation.manage');
+        Route::get('/automations/{id}', [AdminMarketingController::class, 'showAutomation'])->middleware('permission:automation.view')->whereNumber('id');
+        Route::put('/automations/{id}', [AdminMarketingController::class, 'updateAutomation'])->middleware('permission:automation.update')->whereNumber('id');
+        Route::post('/automations/{id}/duplicate', [AdminMarketingController::class, 'duplicateAutomation'])->middleware('permission:automation.create')->whereNumber('id');
+        Route::post('/automations/{id}/validate', [AdminMarketingController::class, 'validateAutomation'])->middleware('permission:automation.view')->whereNumber('id');
+        Route::post('/automations/{id}/publish', [AdminMarketingController::class, 'changeAutomationStatus'])->defaults('status', 'active')->middleware('permission:automation.publish')->whereNumber('id');
+        Route::post('/automations/{id}/pause', [AdminMarketingController::class, 'changeAutomationStatus'])->defaults('status', 'paused')->middleware('permission:automation.update')->whereNumber('id');
+        Route::post('/automations/{id}/archive', [AdminMarketingController::class, 'changeAutomationStatus'])->defaults('status', 'archived')->middleware('permission:automation.update')->whereNumber('id');
         Route::post('/automations/{id}/execute', [AdminMarketingController::class, 'executeAutomation'])->middleware('permission:marketing.automation.execute')->whereNumber('id');
+        Route::get('/automations/{id}/runs', [AdminMarketingController::class, 'automationRuns'])->middleware('permission:automation.view')->whereNumber('id');
+        Route::post('/automation-runs/{runId}/cancel', [AdminMarketingController::class, 'cancelAutomationRun'])->middleware('permission:automation.execute')->whereNumber('runId');
         Route::get('/reports', [AdminMarketingController::class, 'reports']);
         Route::post('/reports', [AdminMarketingController::class, 'storeReport'])->middleware('permission:marketing.reports.manage');
         Route::post('/reports/{id}/publish', [AdminMarketingController::class, 'publishReport'])->middleware('permission:marketing.reports.publish')->whereNumber('id');
