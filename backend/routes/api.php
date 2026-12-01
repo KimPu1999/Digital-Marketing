@@ -153,6 +153,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::patch('/tenants/{client}', [PlatformAdminController::class, 'updateTenant'])->middleware('permission:platform.tenants.update')->whereNumber('client');
     });
     Route::prefix('service-assignments')->middleware('permission:services.manage')->group(function () {
+        Route::get('/clients', [AdminServiceAssignmentController::class, 'clients']);
         Route::get('/', [AdminServiceAssignmentController::class, 'index']);
         Route::post('/', [AdminServiceAssignmentController::class, 'store']);
         Route::patch('/{subscription}/visibility', [AdminServiceAssignmentController::class, 'visibility'])->whereNumber('subscription');

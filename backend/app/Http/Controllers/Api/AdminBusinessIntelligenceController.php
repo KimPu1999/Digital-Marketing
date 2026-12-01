@@ -371,6 +371,11 @@ class AdminBusinessIntelligenceController extends Controller
         return $value === null ? '' : (string) $value;
     }
 
+    private function perPage(Request $request): int
+    {
+        return min(max($request->integer('per_page', 25), 1), 100);
+    }
+
     private function audit(Request $request, string $action, object $resource, array $metadata = []): void
     {
         AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => $resource::class, 'auditable_id' => $resource->getKey(), 'action' => $action, 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => $metadata]);

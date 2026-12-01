@@ -74,6 +74,7 @@ class PhaseNineClientPortalTest extends TestCase
         Client::create(['identifier' => 'CLI-SERVICE02', 'full_name' => 'Other service client', 'user_id' => $other->id, 'membership_verified_at' => now(), 'status' => 'active']);
         $service = Service::create(['title' => 'Search strategy', 'slug' => 'search-strategy', 'description' => 'A shared service.', 'status' => 'published', 'published_at' => now()]);
 
+        $this->actingAs($admin, 'sanctum')->getJson('/api/admin/service-assignments/clients?per_page=100')->assertOk()->assertJsonFragment(['identifier' => 'CLI-SERVICE01']);
         $payload = ['client_id' => $client->id, 'service_id' => $service->id, 'amount' => 500, 'currency' => 'USD', 'billing_frequency' => 'monthly', 'status' => 'active', 'client_visible' => true, 'idempotency_key' => 'assign-service-001'];
         $this->actingAs($admin, 'sanctum')->postJson('/api/admin/service-assignments', $payload)->assertCreated()->assertJsonPath('data.client_visible', true);
         $this->actingAs($customer, 'sanctum')->getJson('/api/client/services')->assertOk()->assertJsonFragment(['title' => 'Search strategy']);

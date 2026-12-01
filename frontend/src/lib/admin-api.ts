@@ -16,10 +16,10 @@ function unavailableMessage(error: unknown): Error {
   return error instanceof Error ? error : new Error("The admin request could not be completed.");
 }
 
-function httpMessage(status: number, fallback?: string) {
+function httpMessage(status: number, fallback?: string, path?: string) {
   if (status === 401) return "Your administrator session has expired. Please sign in again.";
   if (status === 403) return "You do not have permission to perform this administrator action.";
-  if (status === 404) return "The requested admin resource was not found.";
+  if (status === 404) return `The requested admin resource was not found${path ? `: ${path}` : ""}.`;
   if (status === 419) return "The security token expired. Refresh the page and try again.";
   if (status === 422) return fallback ?? "Please check the submitted fields.";
   if (status >= 500) return "The admin API encountered a server error. Check the Laravel logs.";
@@ -58,7 +58,7 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
       throw unavailableMessage(error);
     }
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(httpMessage(response.status, payload.message ?? payload.error));
+    if (!response.ok) throw new Error(httpMessage(response.status, payload.message ?? payload.error, path));
     return payload as T;
   };
   if (!["GET", "HEAD"].includes(method)) return run();

@@ -24,7 +24,7 @@
 
 ## Agency service-sharing workflow
 
-Administrators with `services.manage` use `/admin/service-assignments` to select an existing service and client, create an assignment, and explicitly share or unshare it. Assignment creation is idempotent and rejects duplicate active assignments for the same client/service pair. The workflow records a subscription/item relationship only; it does not charge a payment provider or publish a campaign.
+Administrators with `services.manage` use `/admin/service-assignments` to select an existing service and client, create an assignment, and explicitly share or unshare it. The built-in `sales-manager` role now includes this permission, alongside the existing content-management roles. Assignment creation is idempotent and rejects duplicate active assignments for the same client/service pair. The workflow records a subscription/item relationship only; it does not charge a payment provider or publish a campaign.
 
 Existing subscriptions are hidden from the client portal until `client_visible` is explicitly enabled. This is intentional: the public service catalog is not treated as a client entitlement, and unassigned/internal services are never exposed.
 

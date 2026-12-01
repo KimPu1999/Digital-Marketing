@@ -13,6 +13,17 @@ use Illuminate\Support\Str;
 
 class AdminServiceAssignmentController extends Controller
 {
+    public function clients(Request $request): mixed
+    {
+        $query = Client::query()->with('user:id,name,email')->latest();
+        if ($request->filled('search')) {
+            $term = '%'.$request->string('search').'%';
+            $query->where(fn ($builder) => $builder->where('full_name', 'like', $term)->orWhere('identifier', 'like', $term)->orWhere('email', 'like', $term));
+        }
+
+        return response()->json(['data' => $query->paginate(min(max($request->integer('per_page', 100), 1), 100))]);
+    }
+
     public function index(Request $request): mixed
     {
         $query = FinanceSubscription::query()->with(['items.service', 'items.package'])->whereNotNull('client_id')->latest();

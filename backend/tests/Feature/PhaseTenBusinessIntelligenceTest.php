@@ -48,4 +48,14 @@ class PhaseTenBusinessIntelligenceTest extends TestCase
         $this->assertDatabaseHas('bi_report_definitions', ['id' => $report['id'], 'name' => 'Executive report']);
         $this->actingAs($admin, 'sanctum')->postJson('/api/admin/analytics/reports/'.$report['id'].'/generate')->assertOk()->assertJsonPath('data.status', 'completed');
     }
+
+    public function test_bi_collection_endpoints_paginate_without_server_errors(): void
+    {
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/admin/analytics/dashboards?per_page=10')->assertOk();
+        $this->actingAs($admin, 'sanctum')->getJson('/api/admin/analytics/reports?per_page=10')->assertOk();
+        $this->actingAs($admin, 'sanctum')->getJson('/api/admin/analytics/report-runs?per_page=10')->assertOk();
+    }
 }
