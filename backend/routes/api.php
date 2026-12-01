@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AdminAdvertisingController;
 use App\Http\Controllers\Api\AdminSeoIntelligenceController;
 use App\Http\Controllers\Api\AdminSocialController;
 use App\Http\Controllers\Api\AdminWebsiteBuilderController;
+use App\Http\Controllers\Api\AdminCommerceController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -198,6 +199,23 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/budgets/reserve', [AdminAdvertisingController::class, 'reserveBudget'])->middleware('permission:advertising.budgets.manage');
         Route::post('/budgets/{reservation}/release', [AdminAdvertisingController::class, 'releaseBudget'])->middleware('permission:advertising.budgets.manage')->whereNumber('reservation');
         Route::get('/metrics', [AdminAdvertisingController::class, 'metrics'])->middleware('permission:advertising.metrics.view');
+    });
+    Route::prefix('commerce')->middleware('permission:commerce.platform.view')->group(function () {
+        Route::get('/dashboard', [AdminCommerceController::class, 'dashboard']);
+        Route::get('/providers', [AdminCommerceController::class, 'providers']);
+        Route::get('/stores', [AdminCommerceController::class, 'stores']);
+        Route::post('/stores', [AdminCommerceController::class, 'storeStore'])->middleware('permission:commerce.stores.manage');
+        Route::post('/stores/{store}/verify', [AdminCommerceController::class, 'verifyStore'])->middleware('permission:commerce.stores.manage')->whereNumber('store');
+        Route::post('/stores/{store}/sync', [AdminCommerceController::class, 'syncStore'])->middleware('permission:commerce.sync.manage')->whereNumber('store');
+        Route::get('/products', [AdminCommerceController::class, 'products'])->middleware('permission:commerce.catalog.view');
+        Route::post('/products', [AdminCommerceController::class, 'storeProduct'])->middleware('permission:commerce.catalog.manage');
+        Route::get('/loyalty', [AdminCommerceController::class, 'loyalty'])->middleware('permission:commerce.loyalty.view');
+        Route::post('/loyalty', [AdminCommerceController::class, 'storeLoyalty'])->middleware('permission:commerce.loyalty.manage');
+        Route::post('/loyalty/{program}/points', [AdminCommerceController::class, 'addPoints'])->middleware('permission:commerce.loyalty.manage')->whereNumber('program');
+        Route::get('/promotions', [AdminCommerceController::class, 'promotions'])->middleware('permission:commerce.promotions.view');
+        Route::post('/promotions', [AdminCommerceController::class, 'storePromotion'])->middleware('permission:commerce.promotions.manage');
+        Route::post('/promotions/{promotion}/submit', [AdminCommerceController::class, 'submitPromotion'])->middleware('permission:commerce.promotions.approve')->whereNumber('promotion');
+        Route::post('/promotions/{promotion}/publish', [AdminCommerceController::class, 'publishPromotion'])->middleware('permission:commerce.promotions.publish')->whereNumber('promotion');
     });
     Route::prefix('crm')->middleware('permission:crm.read')->group(function () {
         Route::get('/dashboard', [AdminCrmController::class, 'dashboardFiltered']);

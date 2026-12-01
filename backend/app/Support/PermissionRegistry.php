@@ -202,8 +202,17 @@ final class PermissionRegistry
             'websites.experiments.manage' => 'Manage website experiments', 'websites.domains.manage' => 'Manage website domains',
             'websites.analytics.view' => 'View website analytics',
         ];
+        $commercePermissions = [
+            'commerce.platform.view' => 'View commerce platform', 'commerce.providers.manage' => 'Manage commerce providers',
+            'commerce.stores.manage' => 'Manage commerce stores', 'commerce.sync.manage' => 'Manage commerce synchronization',
+            'commerce.catalog.view' => 'View commerce catalog observations', 'commerce.catalog.manage' => 'Manage commerce catalog observations',
+            'commerce.loyalty.view' => 'View loyalty programs', 'commerce.loyalty.manage' => 'Manage loyalty programs and points',
+            'commerce.promotions.view' => 'View commerce promotion drafts', 'commerce.promotions.manage' => 'Manage commerce promotion drafts',
+            'commerce.promotions.approve' => 'Approve commerce promotions', 'commerce.promotions.publish' => 'Publish commerce promotions',
+            'commerce.analytics.view' => 'View commerce analytics',
+        ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $legacy + $definitions;
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $commercePermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
