@@ -4,11 +4,15 @@
 
 Command: `php artisan test --filter=DashboardPhaseSevenTest`
 
-Result: 2 tests passed, 9 assertions.
+Result: 3 tests passed, 11 assertions.
 
 Coverage includes precision-safe dashboard KPIs/aging and a regression test proving pricing returns services using the actual `services.title` schema column.
 
+The third test verifies that an older open invoice remains in the selected report's receivables aging.
+
 Existing Phase Eight coverage verifies server-side invoice totals, payment idempotency, payment confirmation, allocation, paid invoice state, and receipt creation.
+
+Frontend verification: `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. No controlled performance measurement or browser E2E result is claimed.
 
 ## Required next tests
 

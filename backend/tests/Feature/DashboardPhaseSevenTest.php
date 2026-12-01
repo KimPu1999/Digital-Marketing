@@ -55,4 +55,24 @@ class DashboardPhaseSevenTest extends TestCase
             ->assertJsonPath('data.services.0.title', 'Search strategy')
             ->assertJsonPath('data.services.0.slug', 'search-strategy-phase-seven');
     }
+
+    public function test_receivables_aging_includes_open_invoices_created_before_the_selected_period(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'finance-manager')->firstOrFail());
+        FinanceInvoice::create([
+            'number' => 'INV-PHASE07-HISTORICAL',
+            'currency' => 'USD',
+            'total' => '750.00',
+            'paid_amount' => '0.00',
+            'credit_amount' => '0.00',
+            'status' => 'issued',
+            'due_date' => today()->subDays(45),
+            'created_at' => now()->subMonths(3),
+            'updated_at' => now()->subMonths(3),
+        ]);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/admin/finance/dashboard?from='.today()->toDateString().'&to='.today()->toDateString())->assertOk()
+            ->assertJsonPath('data.aging.USD.31_60', '750.00');
+    }
 }

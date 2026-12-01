@@ -46,6 +46,14 @@ class AdminFinanceController extends Controller
             $query->when($request->filled('client_id'), fn ($builder) => $builder->where('client_id', $request->integer('client_id')));
         }
         $invoiced = $invoiceQuery->get(['currency', 'total', 'paid_amount', 'credit_amount', 'due_date', 'status', 'project_id', 'client_id']);
+        // Aging is a point-in-time balance, so it must include older open invoices
+        // even when the reporting period starts later.
+        $agingInvoices = FinanceInvoice::query()
+            ->where('status', '!=', 'void')
+            ->where('created_at', '<=', $to)
+            ->when($currency, fn ($query) => $query->where('currency', $currency))
+            ->when($request->filled('client_id'), fn ($query) => $query->where('client_id', $request->integer('client_id')))
+            ->get(['currency', 'total', 'paid_amount', 'credit_amount', 'due_date', 'status']);
         $payments = $paymentQuery->get(['currency', 'amount', 'confirmed_at']);
         $expenses = $expenseQuery->get(['currency', 'amount', 'paid_at', 'expense_date']);
         $byCurrency = [];
@@ -78,10 +86,10 @@ class AdminFinanceController extends Controller
             $byCurrency[$code]['net_cash_flow'] = $this->money->subtract($totals['confirmed_payments'], $totals['expenses']);
         }
         $aging = [];
-        foreach ($invoiced as $invoice) {
+        foreach ($agingInvoices as $invoice) {
             $balance = $this->money->subtract((string) $invoice->total, $this->money->add((string) $invoice->paid_amount, (string) $invoice->credit_amount));
             if (! in_array($invoice->status, $billedStatuses, true) || $this->money->compare($balance, '0') <= 0) continue;
-            $bucket = ! $invoice->due_date || $invoice->due_date->isFuture() ? 'current' : ($invoice->due_date->diffInDays(today()) <= 30 ? '1_30' : ($invoice->due_date->diffInDays(today()) <= 60 ? '31_60' : '61_plus'));
+            $bucket = ! $invoice->due_date || $invoice->due_date->isAfter($to) ? 'current' : ($invoice->due_date->diffInDays($to) <= 30 ? '1_30' : ($invoice->due_date->diffInDays($to) <= 60 ? '31_60' : '61_plus'));
             $aging[$invoice->currency] ??= ['current' => '0', '1_30' => '0', '31_60' => '0', '61_plus' => '0'];
             $aging[$invoice->currency][$bucket] = $this->money->add($aging[$invoice->currency][$bucket], $balance);
         }
