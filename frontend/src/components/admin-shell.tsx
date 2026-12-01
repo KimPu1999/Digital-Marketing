@@ -18,6 +18,7 @@ Object.assign(requiredPermissions, { "Revenue overview": "finance.revenue.read" 
 Object.assign(requiredPermissions, { "FP&A overview": "finance.planning.read", "Annual budgets": "finance.planning.read" });
 Object.assign(requiredPermissions, { "Accounting overview": "finance.accounting.read", "Chart of accounts": "finance.accounting.read", "Journal entries": "finance.accounting.read", "Trial balance": "finance.accounting.read", "Profit & loss": "finance.accounting.read", "Balance sheet": "finance.accounting.read" });
 Object.assign(requiredPermissions, { "Tax overview": "finance.tax.view", "Tax jurisdictions": "finance.tax.jurisdictions.manage", "Tax registrations": "finance.tax.registrations.manage", "Tax codes": "finance.tax.view", "Tax transactions": "finance.tax.transactions.read" });
+Object.assign(requiredPermissions, { "Fixed asset overview": "finance.assets.view", "Asset register": "finance.assets.view", "Asset categories": "finance.assets.categories.manage", "Asset depreciation": "finance.assets.depreciation.view", "Asset assignments": "finance.assets.view", "Inventory overview": "finance.inventory.view", "Inventory items": "finance.inventory.items.manage", "Inventory warehouses": "finance.inventory.warehouses.manage", "Inventory movements": "finance.inventory.view" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -172,6 +173,15 @@ const navigation: NavigationItem[] = [
   { label: "Trial balance", href: "/admin/finance/accounting-trial-balance", icon: "▥", group: "Accounting" },
   { label: "Profit & loss", href: "/admin/finance/accounting-profit-loss", icon: "↗", group: "Accounting" },
   { label: "Balance sheet", href: "/admin/finance/accounting-balance-sheet", icon: "▤", group: "Accounting" },
+  { label: "Fixed asset overview", href: "/admin/finance/fixed-assets-overview", icon: "▣", group: "Fixed assets" },
+  { label: "Asset register", href: "/admin/finance/asset-register", icon: "▤", group: "Fixed assets" },
+  { label: "Asset categories", href: "/admin/finance/asset-categories", icon: "#", group: "Fixed assets" },
+  { label: "Asset depreciation", href: "/admin/finance/asset-depreciation", icon: "↘", group: "Fixed assets" },
+  { label: "Asset assignments", href: "/admin/finance/asset-assignments", icon: "♙", group: "Fixed assets" },
+  { label: "Inventory overview", href: "/admin/finance/inventory-overview", icon: "◈", group: "Inventory" },
+  { label: "Inventory items", href: "/admin/finance/inventory-items", icon: "▦", group: "Inventory" },
+  { label: "Inventory warehouses", href: "/admin/finance/inventory-warehouses", icon: "⌂", group: "Inventory" },
+  { label: "Inventory movements", href: "/admin/finance/inventory-movements", icon: "≡", group: "Inventory" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },

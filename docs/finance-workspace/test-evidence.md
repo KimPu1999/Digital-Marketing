@@ -2,21 +2,21 @@
 
 ## Verified in this iteration
 
-Command: `php artisan test --filter=DashboardPhaseSevenTest`
+Command: \`php artisan test --filter=DashboardPhaseSevenTest\`
 
 Result: 3 tests passed, 11 assertions.
 
-Coverage includes precision-safe dashboard KPIs/aging and a regression test proving pricing returns services using the actual `services.title` schema column.
+Coverage includes precision-safe dashboard KPIs/aging and a regression test proving pricing returns services using the actual \`services.title\` schema column.
 
 The third test verifies that an older open invoice remains in the selected report's receivables aging.
 
 Existing Phase Eight coverage verifies server-side invoice totals, payment idempotency, payment confirmation, allocation, paid invoice state, and receipt creation.
 
-Frontend verification: `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. No controlled performance measurement or browser E2E result is claimed.
+Frontend verification: \`npm run lint\`, \`npx tsc --noEmit\`, \`npm run build\`, and \`git diff --check\` passed. No controlled performance measurement or browser E2E result is claimed.
 
 ## Phase 02 commercial verification
 
-Command: `php artisan test --filter=FinanceWorkspacePhaseTwoTest`
+Command: \`php artisan test --filter=FinanceWorkspacePhaseTwoTest\`
 
 Result: 3 tests passed, 16 assertions. Coverage includes backend quotation totals and discount rejection, quotation list filters, duplicate order prevention, and idempotent invoice issuance.
 
@@ -36,3 +36,13 @@ No live provider, bank transfer, refund, payout, or customer notification was ex
 - permission matrix for each finance route;
 - currency and timezone edge cases;
 - reconciliation and period-lock behavior once accounting tables exist.
+
+## Phase 13 verification
+
+Targeted command: \`php artisan test --filter=FinanceWorkspacePhaseThirteenTest\`.
+
+Result: 3 passed, 39 assertions. Coverage includes independent policy approval, capitalization threshold/policy enforcement, 60-month straight-line schedule, idempotent depreciation preparation, assignment conflict/return, FIFO, weighted-average, negative inventory rejection, movement records and empty dashboard data boundaries.
+
+The tests use RefreshDatabase and synthetic users, assets, inventory items and warehouses. No business database reset or live financial transaction was used.
+
+Full backend regression: 151 passed, 1 failed, 847 assertions. The failure remains the unrelated PhaseThreeApiTest role-permission fixture mismatch: PHP array union keeps the original slug, so validation returns 422 instead of the test's expected 403. Frontend lint, TypeScript and production build passed.
