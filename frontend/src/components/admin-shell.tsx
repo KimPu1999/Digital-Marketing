@@ -17,6 +17,7 @@ Object.assign(requiredPermissions, { "Bank accounts": "finance.banking.read" });
 Object.assign(requiredPermissions, { "Revenue overview": "finance.revenue.read" });
 Object.assign(requiredPermissions, { "FP&A overview": "finance.planning.read", "Annual budgets": "finance.planning.read" });
 Object.assign(requiredPermissions, { "Accounting overview": "finance.accounting.read", "Chart of accounts": "finance.accounting.read", "Journal entries": "finance.accounting.read", "Trial balance": "finance.accounting.read", "Profit & loss": "finance.accounting.read", "Balance sheet": "finance.accounting.read" });
+Object.assign(requiredPermissions, { "Tax overview": "finance.tax.view", "Tax jurisdictions": "finance.tax.jurisdictions.manage", "Tax registrations": "finance.tax.registrations.manage", "Tax codes": "finance.tax.view", "Tax transactions": "finance.tax.transactions.read" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -152,6 +153,11 @@ const navigation: NavigationItem[] = [
   { label: "Vendors", href: "/admin/finance/vendors", icon: "♙", group: "Finance" },
   { label: "Currencies", href: "/admin/finance/currencies", icon: "$", group: "Finance" },
   { label: "Tax rates", href: "/admin/finance/taxes", icon: "%", group: "Finance" },
+  { label: "Tax overview", href: "/admin/finance/tax-overview", icon: "%", group: "Tax management" },
+  { label: "Tax jurisdictions", href: "/admin/finance/tax-jurisdictions", icon: "◎", group: "Tax management" },
+  { label: "Tax registrations", href: "/admin/finance/tax-registrations", icon: "▣", group: "Tax management" },
+  { label: "Tax codes", href: "/admin/finance/tax-codes", icon: "#", group: "Tax management" },
+  { label: "Tax transactions", href: "/admin/finance/tax-transactions", icon: "≡", group: "Tax management" },
   { label: "Discounts", href: "/admin/finance/discounts", icon: "−", group: "Finance" },
   { label: "Finance reports", href: "/admin/finance/reports", icon: "▥", group: "Finance" },
   { label: "Finance transactions", href: "/admin/finance/transactions", icon: "≡", group: "Finance" },

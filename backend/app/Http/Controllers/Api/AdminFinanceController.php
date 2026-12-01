@@ -25,6 +25,11 @@ use App\Models\FinanceAccountingJournal;
 use App\Models\FinanceRefund;
 use App\Models\FinanceSubscription;
 use App\Models\FinanceTaxRate;
+use App\Models\FinanceTaxCode;
+use App\Models\FinanceTaxCodeVersion;
+use App\Models\FinanceTaxJurisdiction;
+use App\Models\FinanceTaxRegistration;
+use App\Models\FinanceTaxTransaction;
 use App\Models\FinanceTransaction;
 use App\Models\FinanceVendor;
 use App\Models\FinanceBankAccount;
@@ -40,6 +45,7 @@ use App\Services\FinanceBankAccountService;
 use App\Services\FinanceRevenueService;
 use App\Services\FinancePlanningService;
 use App\Services\FinanceAccountingService;
+use App\Services\FinanceTaxManagementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,7 +53,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService, private readonly FinancePlanningService $planningService, private readonly FinanceAccountingService $accountingService) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService, private readonly FinancePlanningService $planningService, private readonly FinanceAccountingService $accountingService, private readonly FinanceTaxManagementService $taxService) {}
 
     public function dashboard(Request $request)
     {
@@ -540,6 +546,84 @@ class AdminFinanceController extends Controller
         $data = $request->validate(['name' => 'required|string|max:100', 'code' => 'required|string|max:50|unique:finance_tax_rates,code', 'rate' => 'required|numeric|min:0|max:100', 'jurisdiction' => 'nullable|string|max:120', 'is_inclusive' => 'boolean', 'effective_from' => 'nullable|date', 'effective_to' => 'nullable|date', 'is_active' => 'boolean']);
 
         return response()->json(['data' => FinanceTaxRate::create($data)], 201);
+    }
+
+    public function taxDashboard(Request $request)
+    {
+        $data = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
+        return response()->json(['data' => $this->taxService->dashboard($data)]);
+    }
+
+    public function taxJurisdictions(Request $request)
+    {
+        return response()->json(['data' => FinanceTaxJurisdiction::withCount(['registrations', 'taxCodes'])->orderBy('name')->paginate($this->perPage($request))]);
+    }
+
+    public function storeTaxJurisdiction(Request $request)
+    {
+        $data = $request->validate(['code' => 'required|string|max:40|unique:finance_tax_jurisdictions,code', 'name' => 'required|string|max:180', 'country_code' => 'nullable|string|size:2', 'tax_authority' => 'nullable|string|max:180', 'status' => 'nullable|in:draft,configured,retired', 'metadata' => 'nullable|array']);
+        return response()->json(['data' => $this->taxService->createJurisdiction($data)], 201);
+    }
+
+    public function taxRegistrations(Request $request)
+    {
+        $data = $request->validate(['jurisdiction_id' => 'nullable|exists:finance_tax_jurisdictions,id', 'legal_entity_reference' => 'nullable|string|max:180', 'verification_status' => 'nullable|in:pending,verified,rejected,expired', 'per_page' => 'nullable|integer|min:1|max:100']);
+        $registrations = FinanceTaxRegistration::with('jurisdiction')->when(isset($data['jurisdiction_id']), fn ($query) => $query->where('jurisdiction_id', $data['jurisdiction_id']))->when(isset($data['legal_entity_reference']), fn ($query) => $query->where('legal_entity_reference', $data['legal_entity_reference']))->when(isset($data['verification_status']), fn ($query) => $query->where('verification_status', $data['verification_status']))->latest()->paginate($data['per_page'] ?? 25);
+        return response()->json(['data' => $registrations]);
+    }
+
+    public function storeTaxRegistration(Request $request)
+    {
+        $data = $request->validate(['jurisdiction_id' => 'required|exists:finance_tax_jurisdictions,id', 'legal_entity_reference' => 'required|string|max:180', 'registration_reference' => 'required|string|max:180', 'category' => 'required|string|max:80', 'reporting_currency' => 'required|string|size:3', 'filing_frequency' => 'nullable|string|max:40', 'taxpayer_classification' => 'nullable|string|max:120', 'effective_from' => 'required|date', 'effective_to' => 'nullable|date|after_or_equal:effective_from', 'verification_status' => 'nullable|in:pending,verified,rejected,expired', 'supporting_document_reference' => 'nullable|string|max:255']);
+        return response()->json(['data' => $this->taxService->createRegistration($data, (int) $request->user()->id)], 201);
+    }
+
+    public function taxCodes(Request $request)
+    {
+        $data = $request->validate(['jurisdiction_id' => 'nullable|exists:finance_tax_jurisdictions,id', 'category' => 'nullable|string|max:80', 'status' => 'nullable|in:draft,active,retired', 'per_page' => 'nullable|integer|min:1|max:100']);
+        $codes = FinanceTaxCode::with(['jurisdiction', 'versions' => fn ($query) => $query->latest('version')])->when(isset($data['jurisdiction_id']), fn ($query) => $query->where('jurisdiction_id', $data['jurisdiction_id']))->when(isset($data['category']), fn ($query) => $query->where('category', $data['category']))->when(isset($data['status']), fn ($query) => $query->where('status', $data['status']))->orderBy('code')->paginate($data['per_page'] ?? 25);
+        return response()->json(['data' => $codes]);
+    }
+
+    public function storeTaxCode(Request $request)
+    {
+        $data = $request->validate(['jurisdiction_id' => 'required|exists:finance_tax_jurisdictions,id', 'code' => 'required|string|max:60|unique:finance_tax_codes,code', 'name' => 'required|string|max:180', 'category' => 'required|string|max:80', 'calculation_method' => 'required|in:percentage,fixed,zero', 'taxable_base' => 'nullable|string|max:80', 'treatment' => 'nullable|in:taxable,exempt,zero_rated', 'recoverability_policy' => 'nullable|in:full,partial,none,not_applicable', 'rounding_policy' => 'nullable|in:half_up,half_down,bankers', 'accounting_account_id' => 'nullable|exists:finance_accounting_accounts,id', 'supporting_policy_reference' => 'nullable|string|max:255']);
+        return response()->json(['data' => $this->taxService->createCode($data, (int) $request->user()->id)], 201);
+    }
+
+    public function storeTaxCodeVersion(Request $request, int $id)
+    {
+        $data = $request->validate(['rate' => 'nullable|numeric|min:0|max:100', 'fixed_amount' => 'nullable|numeric|min:0', 'bracket_structure' => 'nullable|array', 'effective_from' => 'required|date', 'effective_to' => 'nullable|date|after_or_equal:effective_from', 'is_inclusive' => 'boolean']);
+        return response()->json(['data' => $this->taxService->createVersion(FinanceTaxCode::findOrFail($id), $data, (int) $request->user()->id)], 201);
+    }
+
+    public function approveTaxCodeVersion(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->taxService->approveVersion(FinanceTaxCodeVersion::with('taxCode')->findOrFail($id), (int) $request->user()->id)]);
+    }
+
+    public function activateTaxCodeVersion(int $id)
+    {
+        return response()->json(['data' => $this->taxService->activateVersion(FinanceTaxCodeVersion::with('taxCode')->findOrFail($id))]);
+    }
+
+    public function calculateTax(Request $request)
+    {
+        $data = $request->validate(['tax_code_version_id' => 'required|exists:finance_tax_code_versions,id', 'amount' => 'required|numeric|min:0', 'currency' => 'required|string|size:3', 'calculation_date' => 'nullable|date']);
+        return response()->json(['data' => $this->taxService->calculate($data)]);
+    }
+
+    public function taxTransactions(Request $request)
+    {
+        $data = $request->validate(['currency' => 'nullable|string|size:3', 'direction' => 'nullable|in:output,input,withholding,payroll', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'per_page' => 'nullable|integer|min:1|max:100']);
+        $transactions = FinanceTaxTransaction::with(['taxCodeVersion.taxCode', 'registration'])->when(isset($data['currency']), fn ($query) => $query->where('currency', strtoupper($data['currency'])))->when(isset($data['direction']), fn ($query) => $query->where('direction', $data['direction']))->when(isset($data['from']), fn ($query) => $query->whereDate('recognized_at', '>=', $data['from']))->when(isset($data['to']), fn ($query) => $query->whereDate('recognized_at', '<=', $data['to']))->latest('recognized_at')->paginate($data['per_page'] ?? 25);
+        return response()->json(['data' => $transactions]);
+    }
+
+    public function storeTaxTransaction(Request $request)
+    {
+        $data = $request->validate(['tax_code_version_id' => 'required|exists:finance_tax_code_versions,id', 'registration_id' => 'nullable|exists:finance_tax_registrations,id', 'amount' => 'required|numeric|min:0', 'currency' => 'required|string|size:3', 'direction' => 'required|in:output,input,withholding,payroll', 'source_type' => 'required|string|max:180', 'source_id' => 'required|integer|min:1', 'source_reference' => 'nullable|string|max:180', 'recoverable_amount' => 'nullable|numeric|min:0', 'recognized_at' => 'nullable|date', 'idempotency_key' => 'nullable|string|max:180']);
+        return response()->json(['data' => $this->taxService->recordTransaction($data, (int) $request->user()->id)], 201);
     }
 
     public function discounts(Request $request)
