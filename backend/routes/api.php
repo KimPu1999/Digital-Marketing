@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminAuditLogController;
+use App\Http\Controllers\Api\AdminAdministrationController;
 use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminAdvertisingController;
 use App\Http\Controllers\Api\AdminSeoIntelligenceController;
@@ -650,6 +651,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         });
     });
     Route::prefix('system')->middleware('permission:system.view')->group(function () {
+        Route::get('/administration', [AdminAdministrationController::class, 'overview']);
+        Route::get('/administration/settings', [AdminAdministrationController::class, 'settings'])->middleware('permission:settings.manage');
+        Route::patch('/administration/settings/{key}', [AdminAdministrationController::class, 'updateSetting'])->middleware('permission:settings.manage');
         Route::get('/overview', [AdminOperationsController::class, 'overview']);
         Route::get('/health', [AdminOperationsController::class, 'health'])->middleware('permission:system.health.view');
         Route::get('/feature-flags', [AdminOperationsController::class, 'flags'])->middleware('permission:feature-flags.manage');
