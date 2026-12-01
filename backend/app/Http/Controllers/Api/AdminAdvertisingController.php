@@ -1,0 +1,35 @@
+<?php
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AdvertisingAccount;
+use App\Models\AdvertisingBudgetReservation;
+use App\Models\AdvertisingCampaignDraft;
+use App\Models\AdvertisingProviderDefinition;
+use App\Models\AdvertisingSyncRun;
+use App\Models\CampaignApproval;
+use App\Models\CampaignMetric;
+use App\Models\MarketingCampaign;
+use App\Services\Advertising\AdvertisingBudgetService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use RuntimeException;
+
+class AdminAdvertisingController extends Controller
+{
+    public function dashboard(): JsonResponse { return response()->json(['data' => ['providers' => AdvertisingProviderDefinition::count(), 'accounts' => AdvertisingAccount::count(), 'drafts' => AdvertisingCampaignDraft::where('status', 'draft')->count(), 'pending_approvals' => CampaignApproval::where('approval_type', 'activation')->where('status', 'pending')->count(), 'reserved_budget' => AdvertisingBudgetReservation::where('status', 'reserved')->sum('amount'), 'live_connections' => AdvertisingAccount::where('status', 'connected')->count()]]); }
+    public function providers(): JsonResponse { return response()->json(['data' => AdvertisingProviderDefinition::orderBy('name')->get()]); }
+    public function storeProvider(Request $request): JsonResponse { $data = $request->validate(['slug' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9-]+$/'], 'name' => ['required', 'string', 'max:160'], 'capabilities' => ['nullable', 'array'], 'supported_mutations' => ['nullable', 'array'], 'api_version' => ['nullable', 'string', 'max:80'], 'documentation_url' => ['nullable', 'url', 'max:500']]); return response()->json(['data' => AdvertisingProviderDefinition::updateOrCreate(['slug' => $data['slug']], $data + ['status' => 'configuration_required'])], 201); }
+    public function accounts(): JsonResponse { return response()->json(['data' => AdvertisingAccount::with('provider')->latest()->paginate(50)]); }
+    public function storeAccount(Request $request): JsonResponse { $data = $request->validate(['provider_definition_id' => ['required', 'exists:advertising_provider_definitions,id'], 'client_id' => ['nullable', 'exists:clients,id'], 'external_account_id' => ['nullable', 'string', 'max:160'], 'name' => ['required', 'string', 'max:160'], 'currency' => ['required', 'string', 'size:3'], 'timezone' => ['nullable', 'string', 'max:80']]); $account = AdvertisingAccount::create($data + ['currency' => strtoupper($data['currency']), 'status' => 'configuration_required']); return response()->json(['data' => $account->load('provider')], 201); }
+    public function verifyAccount(int $account): JsonResponse { $record = AdvertisingAccount::with('provider')->findOrFail($account); return response()->json(['data' => ['account' => $record, 'status' => $record->status, 'message' => 'A provider adapter and credential verification flow are required before this account can be connected. No external request was made.']], 422); }
+    public function campaigns(): JsonResponse { return response()->json(['data' => AdvertisingCampaignDraft::with(['campaign', 'account.provider'])->latest()->paginate(50)]); }
+    public function storeDraft(Request $request): JsonResponse { $data = $request->validate(['campaign_id' => ['required', 'exists:marketing_campaigns,id'], 'advertising_account_id' => ['required', 'exists:advertising_accounts,id'], 'objective' => ['nullable', 'string', 'max:120'], 'configuration' => ['nullable', 'array'], 'idempotency_key' => ['required', 'string', 'max:160']]); $draft = AdvertisingCampaignDraft::firstOrCreate(['idempotency_key' => $data['idempotency_key']], $data + ['status' => 'draft', 'created_by' => $request->user()->id]); return response()->json(['data' => $draft->load(['campaign', 'account.provider'])], $draft->wasRecentlyCreated ? 201 : 200); }
+    public function submitDraft(Request $request, int $draft): JsonResponse { $record = AdvertisingCampaignDraft::with('campaign')->findOrFail($draft); if ($record->status !== 'draft') return response()->json(['message' => 'Only draft advertising campaigns can be submitted.'], 422); $approval = CampaignApproval::create(['campaign_id' => $record->campaign_id, 'approval_type' => 'activation', 'requested_by' => $request->user()->id, 'resource_version' => $record->campaign->version, 'status' => 'pending', 'requested_at' => now()]); $record->update(['status' => 'pending_approval']); $record->campaign->update(['status' => 'pending_approval']); return response()->json(['data' => $record->fresh()->load('campaign'), 'approval' => $approval], 201); }
+    public function publish(int $draft): JsonResponse { $record = AdvertisingCampaignDraft::with('account.provider')->findOrFail($draft); if ($record->status !== 'approved') return response()->json(['message' => 'Provider publication is blocked until an activation approval is recorded.', 'status' => 'approval_required'], 422); return response()->json(['message' => 'Provider publication is not configured. No external mutation was made.', 'status' => 'configuration_required', 'provider' => $record->account->provider->slug], 422); }
+    public function reserveBudget(Request $request, AdvertisingBudgetService $service): JsonResponse { $data = $request->validate(['advertising_account_id' => ['required', 'exists:advertising_accounts,id'], 'campaign_id' => ['required', 'exists:marketing_campaigns,id'], 'amount' => ['required', 'numeric', 'gt:0'], 'currency' => ['required', 'string', 'size:3'], 'idempotency_key' => ['required', 'string', 'max:160'], 'reason' => ['nullable', 'string', 'max:500']]); try { $reservation = $service->reserve(AdvertisingAccount::findOrFail($data['advertising_account_id']), MarketingCampaign::findOrFail($data['campaign_id']), $data, $request->user()->id); return response()->json(['data' => $reservation], 201); } catch (RuntimeException $e) { return response()->json(['message' => $e->getMessage()], 422); } }
+    public function releaseBudget(int $reservation): JsonResponse { $record = AdvertisingBudgetReservation::findOrFail($reservation); if ($record->status === 'reserved') $record->update(['status' => 'released']); return response()->json(['data' => $record->fresh()]); }
+    public function budgets(): JsonResponse { return response()->json(['data' => AdvertisingBudgetReservation::with(['account', 'campaign'])->latest()->paginate(50)]); }
+    public function sync(int $account): JsonResponse { $record = AdvertisingAccount::findOrFail($account); $run = AdvertisingSyncRun::create(['advertising_account_id' => $record->id, 'status' => 'configuration_required', 'error' => 'Provider adapter and credentials are not configured; no external request was made.']); return response()->json(['data' => $run], 422); }
+    public function metrics(Request $request): JsonResponse { $query = CampaignMetric::query()->latest('metric_date'); if ($request->filled('campaign_id')) $query->where('campaign_id', $request->integer('campaign_id')); return response()->json(['data' => $query->paginate(50), 'source' => 'existing campaign metrics; no provider metrics were fabricated']); }
+}

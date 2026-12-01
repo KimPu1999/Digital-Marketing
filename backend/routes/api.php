@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminAuditLogController;
 use App\Http\Controllers\Api\AdminAiController;
+use App\Http\Controllers\Api\AdminAdvertisingController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -130,6 +131,23 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::prefix('advertising')->middleware('permission:advertising.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminAdvertisingController::class, 'dashboard']);
+        Route::get('/providers', [AdminAdvertisingController::class, 'providers']);
+        Route::post('/providers', [AdminAdvertisingController::class, 'storeProvider'])->middleware('permission:advertising.providers.manage');
+        Route::get('/accounts', [AdminAdvertisingController::class, 'accounts'])->middleware('permission:advertising.accounts.view');
+        Route::post('/accounts', [AdminAdvertisingController::class, 'storeAccount'])->middleware('permission:advertising.accounts.manage');
+        Route::post('/accounts/{account}/verify', [AdminAdvertisingController::class, 'verifyAccount'])->middleware('permission:advertising.accounts.manage')->whereNumber('account');
+        Route::post('/accounts/{account}/sync', [AdminAdvertisingController::class, 'sync'])->middleware('permission:advertising.sync.manage')->whereNumber('account');
+        Route::get('/campaigns', [AdminAdvertisingController::class, 'campaigns'])->middleware('permission:advertising.campaigns.view');
+        Route::post('/campaign-drafts', [AdminAdvertisingController::class, 'storeDraft'])->middleware('permission:advertising.campaigns.manage');
+        Route::post('/campaign-drafts/{draft}/submit', [AdminAdvertisingController::class, 'submitDraft'])->middleware('permission:advertising.campaigns.approve')->whereNumber('draft');
+        Route::post('/campaign-drafts/{draft}/publish', [AdminAdvertisingController::class, 'publish'])->middleware('permission:advertising.campaigns.publish')->whereNumber('draft');
+        Route::get('/budgets', [AdminAdvertisingController::class, 'budgets'])->middleware('permission:advertising.budgets.view');
+        Route::post('/budgets/reserve', [AdminAdvertisingController::class, 'reserveBudget'])->middleware('permission:advertising.budgets.manage');
+        Route::post('/budgets/{reservation}/release', [AdminAdvertisingController::class, 'releaseBudget'])->middleware('permission:advertising.budgets.manage')->whereNumber('reservation');
+        Route::get('/metrics', [AdminAdvertisingController::class, 'metrics'])->middleware('permission:advertising.metrics.view');
+    });
     Route::prefix('crm')->middleware('permission:crm.read')->group(function () {
         Route::get('/dashboard', [AdminCrmController::class, 'dashboardFiltered']);
         Route::get('/pipelines', [AdminCrmController::class, 'pipelines']);

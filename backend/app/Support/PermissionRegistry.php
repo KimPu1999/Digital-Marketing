@@ -172,7 +172,17 @@ final class PermissionRegistry
             'cdp.dashboard.view' => 'View CDP dashboard', 'cdp.sources.view' => 'View customer data sources', 'cdp.sources.manage' => 'Manage customer data sources', 'cdp.profiles.view' => 'View unified customer profiles', 'cdp.events.ingest' => 'Ingest customer events', 'cdp.consent.manage' => 'Manage customer consent', 'omnichannel.messages.create' => 'Create consent-checked omnichannel drafts', 'omnichannel.messages.view' => 'View omnichannel messages', 'cdp.segments.manage' => 'Manage CDP segments', 'cdp.journeys.manage' => 'Manage customer journeys',
         ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $legacy + $definitions;
+        $advertisingPermissions = [
+            'advertising.dashboard.view' => 'View advertising platform', 'advertising.providers.manage' => 'Manage advertising providers',
+            'advertising.accounts.view' => 'View advertising accounts', 'advertising.accounts.manage' => 'Manage advertising accounts',
+            'advertising.campaigns.view' => 'View advertising campaign drafts', 'advertising.campaigns.manage' => 'Manage advertising campaign drafts',
+            'advertising.campaigns.approve' => 'Submit advertising campaigns for approval', 'advertising.campaigns.publish' => 'Publish advertising campaigns',
+            'advertising.budgets.view' => 'View advertising budgets', 'advertising.budgets.manage' => 'Manage advertising budget reservations',
+            'advertising.sync.manage' => 'Manage advertising synchronization', 'advertising.metrics.view' => 'View advertising metrics',
+            'advertising.optimization.manage' => 'Manage advertising optimization proposals', 'advertising.emergency.manage' => 'Manage advertising emergency controls',
+        ];
+
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
