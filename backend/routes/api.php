@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminAuditLogController;
 use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminAdvertisingController;
 use App\Http\Controllers\Api\AdminSeoIntelligenceController;
+use App\Http\Controllers\Api\AdminSocialController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -132,6 +133,22 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::prefix('social')->middleware('permission:social.platform.view')->group(function () {
+        Route::get('/dashboard', [AdminSocialController::class, 'dashboard']);
+        Route::get('/providers', [AdminSocialController::class, 'providers']);
+        Route::get('/accounts', [AdminSocialController::class, 'accounts']);
+        Route::post('/accounts', [AdminSocialController::class, 'storeAccount'])->middleware('permission:social.accounts.manage');
+        Route::post('/accounts/{account}/verify', [AdminSocialController::class, 'verifyAccount'])->middleware('permission:social.accounts.manage')->whereNumber('account');
+        Route::post('/accounts/{account}/sync', [AdminSocialController::class, 'syncAccount'])->middleware('permission:social.sync.manage')->whereNumber('account');
+        Route::get('/posts', [AdminSocialController::class, 'posts']);
+        Route::post('/posts', [AdminSocialController::class, 'storePost'])->middleware('permission:social.posts.manage');
+        Route::post('/posts/{post}/submit', [AdminSocialController::class, 'submitPost'])->middleware('permission:social.posts.approve')->whereNumber('post');
+        Route::post('/posts/{post}/publish', [AdminSocialController::class, 'publishPost'])->middleware('permission:social.posts.publish')->whereNumber('post');
+        Route::get('/mentions', [AdminSocialController::class, 'mentions']);
+        Route::post('/mentions', [AdminSocialController::class, 'storeMention'])->middleware('permission:social.listening.manage');
+        Route::get('/influencers', [AdminSocialController::class, 'influencers']);
+        Route::post('/influencers', [AdminSocialController::class, 'storeInfluencer'])->middleware('permission:social.influencers.manage');
+    });
     Route::prefix('seo-intelligence')->middleware('permission:seo.intelligence.view')->group(function () {
         Route::get('/dashboard', [AdminSeoIntelligenceController::class, 'dashboard']);
         Route::get('/projects', [AdminSeoIntelligenceController::class, 'projects']);

@@ -188,8 +188,15 @@ final class PermissionRegistry
             'seo.issues.manage' => 'Manage SEO issues', 'seo.keywords.manage' => 'Manage SEO keyword intelligence',
             'seo.rankings.view' => 'View SEO rankings', 'seo.reports.export' => 'Export SEO reports',
         ];
+        $socialPermissions = [
+            'social.platform.view' => 'View social media platform', 'social.accounts.manage' => 'Manage social accounts',
+            'social.sync.manage' => 'Manage social synchronization', 'social.posts.manage' => 'Manage social post drafts',
+            'social.posts.approve' => 'Approve social posts', 'social.posts.publish' => 'Publish social posts',
+            'social.listening.manage' => 'Manage social listening records', 'social.influencers.manage' => 'Manage influencer records',
+            'social.analytics.view' => 'View social analytics', 'social.settings.manage' => 'Manage social settings',
+        ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $legacy + $definitions;
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
