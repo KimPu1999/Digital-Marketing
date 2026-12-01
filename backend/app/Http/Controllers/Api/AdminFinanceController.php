@@ -21,6 +21,7 @@ use App\Models\FinanceTaxRate;
 use App\Models\FinanceTransaction;
 use App\Models\FinanceVendor;
 use App\Models\Package;
+use App\Models\Service;
 use App\Services\FinanceInvoiceService;
 use App\Services\FinanceMoney;
 use Illuminate\Http\Request;
@@ -118,7 +119,13 @@ class AdminFinanceController extends Controller
 
     public function pricing(Request $request)
     {
-        return response()->json(['data' => ['packages' => Package::with('financePrices')->orderBy('display_order')->orderBy('name')->get(), 'services' => DB::table('services')->select(['id', 'name', 'slug', 'pricing_model', 'currency', 'base_price', 'hourly_rate', 'fixed_price', 'monthly_price', 'annual_price'])->orderBy('name')->get()]]);
+        return response()->json(['data' => [
+            'packages' => Package::with('financePrices')->orderBy('display_order')->orderBy('name')->get(),
+            'services' => Service::query()
+                ->select(['id', 'title', 'slug', 'pricing_model', 'currency', 'base_price', 'hourly_rate', 'fixed_price', 'monthly_price', 'annual_price'])
+                ->orderBy('title')
+                ->get(),
+        ]]);
     }
 
     public function storePackage(Request $request)

@@ -6,6 +6,7 @@ use App\Models\FinanceExpense;
 use App\Models\FinanceInvoice;
 use App\Models\FinancePayment;
 use App\Models\Role;
+use App\Models\Service;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,5 +38,21 @@ class DashboardPhaseSevenTest extends TestCase
             ->assertJsonPath('data.kpis.outstanding_receivables.USD', '500.00')
             ->assertJsonPath('data.kpis.overdue_receivables.USD', '500.00')
             ->assertJsonPath('data.kpis.approved_billable_hours', 2);
+    }
+
+    public function test_finance_pricing_returns_services_using_the_actual_title_column(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'finance-manager')->firstOrFail());
+        Service::create([
+            'title' => 'Search strategy',
+            'slug' => 'search-strategy-phase-seven',
+            'description' => 'A finance-priced service.',
+            'status' => 'published',
+        ]);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/admin/finance/pricing')->assertOk()
+            ->assertJsonPath('data.services.0.title', 'Search strategy')
+            ->assertJsonPath('data.services.0.slug', 'search-strategy-phase-seven');
     }
 }
