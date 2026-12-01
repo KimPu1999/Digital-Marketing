@@ -7,10 +7,12 @@ import { AdminPageLayout, EmptyState, ErrorState, LoadingSkeleton, StatCard, Sta
 import { adminMutate, useAdminRequest } from "@/lib/admin-api";
 
 type Tenant = { id: number; identifier: string; full_name: string; email: string | null; type: string; status: string; country: string | null; created_at: string; subscription_status: string | null; plan_name: string | null; total_users: number; active_users: number; workspace_status: string };
-type PageData = { data: { data: Tenant[]; meta: { current_page: number; last_page: number; total: number; per_page: number } }; status_counts: Record<string, number> };
+type Pagination = { current_page: number; last_page: number; total: number; per_page: number };
+type PageData = { data?: { data?: Tenant[]; meta?: Pagination } | Tenant[]; meta?: Pagination; status_counts?: Record<string, number> };
 type Overview = { data: { counts: Record<string, number> } };
 
-const fallback: PageData = { data: { data: [], meta: { current_page: 1, last_page: 1, total: 0, per_page: 25 } }, status_counts: {} };
+const defaultPagination: Pagination = { current_page: 1, last_page: 1, total: 0, per_page: 25 };
+const fallback: PageData = { data: { data: [], meta: defaultPagination }, status_counts: {} };
 const overviewFallback: Overview = { data: { counts: {} } };
 
 export function PlatformTenantManagement() {
@@ -30,8 +32,12 @@ export function PlatformTenantManagement() {
   const query = useMemo(() => { const params = new URLSearchParams({ page: String(page), per_page: perPage, sort, direction }); if (search) params.set("search", search); if (status) params.set("status", status); if (type) params.set("type", type); if (country) params.set("country", country); if (createdFrom) params.set("created_from", createdFrom); if (createdTo) params.set("created_to", createdTo); return `/admin/platform/tenants?${params.toString()}`; }, [page, perPage, sort, direction, search, status, type, country, createdFrom, createdTo]);
   const tenants = useAdminRequest<PageData>(query, fallback);
   const overview = useAdminRequest<Overview>("/admin/platform/overview", overviewFallback);
-  const counts = overview.data.data.counts;
-  const pageData = tenants.data.data;
+  const counts = overview.data.data.counts ?? {};
+  const rawPage = tenants.data.data;
+  const nestedPage = !Array.isArray(rawPage) ? rawPage : undefined;
+  const pageData = Array.isArray(rawPage)
+    ? { data: rawPage, meta: tenants.data.meta ?? defaultPagination }
+    : { data: nestedPage?.data ?? [], meta: nestedPage?.meta ?? tenants.data.meta ?? defaultPagination };
   const tabs: Array<[string, string, number]> = [["", "All", counts.total_tenants ?? pageData.meta.total], ["active", "Active", counts.active_tenants ?? 0], ["trial", "Trial", counts.trial_tenants ?? 0], ["pending", "Pending activation", counts.pending_tenants ?? 0], ["suspended", "Suspended", counts.suspended_tenants ?? 0], ["archived", "Archived", counts.archived_tenants ?? 0]];
   const reset = () => { setSearch(""); setStatus(""); setType(""); setCountry(""); setCreatedFrom(""); setCreatedTo(""); setPage(1); };
   const toggleSort = (next: string) => { if (sort === next) setDirection((value) => value === "asc" ? "desc" : "asc"); else { setSort(next); setDirection("asc"); } };

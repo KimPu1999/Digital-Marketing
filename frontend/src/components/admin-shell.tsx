@@ -232,8 +232,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const login = ["/admin/login", "/admin/forgot-password", "/admin/reset-password"].includes(pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const dark = useSyncExternalStore((callback) => subscribeToPreference(themeEvent, callback), getDarkTheme, getLightTheme);
-  const collapsed = useSyncExternalStore((callback) => subscribeToPreference(sidebarEvent, callback), getCollapsed, getExpandedSidebar);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const darkPreference = useSyncExternalStore((callback) => subscribeToPreference(themeEvent, callback), getDarkTheme, getLightTheme);
+  const collapsedPreference = useSyncExternalStore((callback) => subscribeToPreference(sidebarEvent, callback), getCollapsed, getExpandedSidebar);
+  // Keep the server render and the first client render identical. Browser
+  // preferences are applied after mount, once hydration has completed.
+  const dark = preferencesReady ? darkPreference : false;
+  const collapsed = preferencesReady ? collapsedPreference : false;
   const admin = useCurrentAdmin(!login);
 
   useEffect(() => {
@@ -246,6 +251,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       document.documentElement.dataset.theme = storedTheme;
       window.dispatchEvent(new Event(themeEvent));
     }
+    const frame = window.requestAnimationFrame(() => setPreferencesReady(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   if (login) return <>{children}</>;
