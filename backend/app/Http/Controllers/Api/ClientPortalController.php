@@ -31,13 +31,21 @@ class ClientPortalController extends Controller
         $campaigns = MarketingCampaign::whereIn('client_id', $ids);
         $invoices = FinanceInvoice::whereIn('client_id', $ids)->whereNotIn('status', ['draft', 'void']);
         $subscriptions = FinanceSubscription::whereIn('client_id', $ids)->whereIn('status', ['active', 'trialing']);
+        $payments = FinancePayment::whereIn('client_id', $ids)->where('status', 'confirmed');
+        $campaignIds = (clone $campaigns)->pluck('id');
+        $campaignMetrics = DB::table('campaign_metrics')->whereIn('campaign_id', $campaignIds)->select(['metric', 'currency', DB::raw('SUM(value) as value'), DB::raw('MAX(synchronized_at) as last_synchronized_at')])->groupBy('metric', 'currency')->get();
+        $outstanding = (clone $invoices)->selectRaw('currency, SUM(total - paid_amount - credit_amount) AS total')->groupBy('currency')->get()->mapWithKeys(fn ($row): array => [$row->currency => (float) $row->total]);
+        $confirmed = (clone $payments)->selectRaw('currency, SUM(amount) AS total')->groupBy('currency')->get()->mapWithKeys(fn ($row): array => [$row->currency => (float) $row->total]);
 
         return response()->json(['data' => [
             'membership' => $this->membershipSummary($request->user(), $ids),
-            'counts' => ['projects' => (clone $projects)->count(), 'active_projects' => (clone $projects)->whereIn('status', ['planning', 'active', 'in_review'])->count(), 'campaigns' => (clone $campaigns)->whereNotIn('status', ['draft', 'archived'])->count(), 'pending_approvals' => DB::table('client_approval_requests')->whereIn('client_id', $ids)->where('status', 'pending')->count(), 'open_tickets' => DB::table('support_tickets')->whereIn('client_id', $ids)->whereIn('status', ['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support'])->count()],
+            'counts' => ['projects' => (clone $projects)->count(), 'active_projects' => (clone $projects)->whereIn('status', ['planning', 'active', 'in_review'])->count(), 'campaigns' => (clone $campaigns)->whereNotIn('status', ['draft', 'archived'])->count(), 'pending_approvals' => DB::table('client_approval_requests')->whereIn('client_id', $ids)->where('status', 'pending')->count(), 'open_tickets' => DB::table('support_tickets')->whereIn('client_id', $ids)->whereIn('status', ['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support'])->count(), 'outstanding_invoices' => (clone $invoices)->whereIn('status', ['issued', 'partially_paid', 'overdue'])->count(), 'confirmed_payments' => (clone $payments)->count()],
             'projects' => (clone $projects)->select(['id', 'identifier', 'name', 'status', 'start_date', 'expected_end_date', 'customer_summary'])->withCount('milestones')->latest()->limit(5)->get(),
             'invoices' => (clone $invoices)->select(['id', 'number', 'currency', 'total', 'paid_amount', 'credit_amount', 'status', 'due_date'])->latest()->limit(5)->get(),
             'subscriptions' => (clone $subscriptions)->select(['id', 'number', 'currency', 'amount', 'billing_frequency', 'status', 'next_billing_at'])->latest()->limit(5)->get(),
+            'analytics' => $campaignMetrics,
+            'financial' => ['outstanding_by_currency' => $outstanding, 'confirmed_by_currency' => $confirmed],
+            'definitions' => ['analytics' => 'Aggregated campaign metrics from client-scoped campaign records; provider availability and synchronization time are preserved.', 'outstanding' => 'Issued, partially paid, and overdue invoice totals less paid amounts and credits.', 'confirmed_payments' => 'Finance payments with confirmed status only.'],
         ]]);
     }
 
