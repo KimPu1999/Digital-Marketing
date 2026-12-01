@@ -428,6 +428,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/orders', [AdminFinanceController::class, 'orders'])->middleware('permission:finance.orders.read');
         Route::post('/orders', [AdminFinanceController::class, 'storeOrder'])->middleware('permission:finance.orders.create');
         Route::get('/invoices', [AdminFinanceController::class, 'invoices'])->middleware('permission:finance.invoices.read');
+        Route::get('/receivables/invoices', [AdminFinanceController::class, 'receivableInvoices'])->middleware('permission:finance.receivables.read');
+        Route::get('/receivables/aging', [AdminFinanceController::class, 'receivableAging'])->middleware('permission:finance.receivables.read');
+        Route::get('/outstanding-invoices', [AdminFinanceController::class, 'receivableInvoices'])->middleware('permission:finance.receivables.read');
+        Route::get('/receivables-aging', [AdminFinanceController::class, 'receivableAging'])->middleware('permission:finance.receivables.read');
         Route::post('/invoices', [AdminFinanceController::class, 'storeInvoice'])->middleware('permission:finance.invoices.create');
         Route::post('/invoices/{id}/issue', [AdminFinanceController::class, 'issueInvoice'])->middleware('permission:finance.invoices.issue')->whereNumber('id');
         Route::get('/payments', [AdminFinanceController::class, 'payments'])->middleware('permission:finance.payments.read');

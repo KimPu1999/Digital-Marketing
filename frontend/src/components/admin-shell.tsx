@@ -12,6 +12,7 @@ const requiredPermissions: Record<string, string> = { "System overview": "system
 Object.assign(requiredPermissions, { "Agency operations center": "dashboard.read", "Employee workspace": "projects.read", "Marketing intelligence": "marketing.read", "AI executive intelligence": "ai.dashboard.view", "BI Studio": "analytics.dashboard.view", "Unified administration": "system.view", "Platform control center": "platform.dashboard.view", "Tenant management": "platform.tenants.view", "AI agents": "ai.agents.view", "CDP & omnichannel": "cdp.dashboard.view", "Advertising platform": "advertising.dashboard.view", "SEO intelligence": "seo.intelligence.view", "Social media": "social.platform.view", "Website builder": "websites.view", "Commerce platform": "commerce.platform.view", "Resource operations": "operations.dashboard.view", "Unified operating system": "unified.dashboard.view" });
 Object.assign(requiredPermissions, { "SaaS operations": "operations.dashboard.view" });
 Object.assign(requiredPermissions, { "Service assignments": "services.manage" });
+Object.assign(requiredPermissions, { "Outstanding invoices": "finance.receivables.read", "Receivables aging": "finance.receivables.read" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -134,6 +135,8 @@ const navigation: NavigationItem[] = [
   { label: "Contracts", href: "/admin/finance/contracts", icon: "▱", group: "Finance" },
   { label: "Orders", href: "/admin/finance/orders", icon: "▥", group: "Finance" },
   { label: "Invoices", href: "/admin/finance/invoices", icon: "▤", group: "Finance" },
+  { label: "Outstanding invoices", href: "/admin/finance/outstanding-invoices", icon: "◌", group: "Finance" },
+  { label: "Receivables aging", href: "/admin/finance/receivables-aging", icon: "▥", group: "Finance" },
   { label: "Payments", href: "/admin/finance/payments", icon: "↔", group: "Finance" },
   { label: "Payment proofs", href: "/admin/finance/payment-proofs", icon: "⌁", group: "Finance" },
   { label: "Payment methods", href: "/admin/finance/payment-methods", icon: "◈", group: "Finance" },

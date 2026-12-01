@@ -30,6 +30,7 @@ use App\Services\FinanceCreditNoteService;
 use App\Services\FinanceExpenseService;
 use App\Services\FinanceMoney;
 use App\Services\FinanceSupplierService;
+use App\Services\FinanceReceivableService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -37,7 +38,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService) {}
 
     public function dashboard(Request $request)
     {
@@ -579,6 +580,18 @@ class AdminFinanceController extends Controller
     public function reports(Request $request)
     {
         return $this->dashboard($request);
+    }
+
+    public function receivableInvoices(Request $request)
+    {
+        $data = $request->validate(['as_of' => 'nullable|date', 'currency' => 'nullable|string|size:3', 'client_id' => 'nullable|integer', 'search' => 'nullable|string|max:120', 'per_page' => 'nullable|integer|min:1|max:100']);
+        return response()->json(['data' => $this->receivableService->invoices($data)]);
+    }
+
+    public function receivableAging(Request $request)
+    {
+        $data = $request->validate(['as_of' => 'nullable|date', 'currency' => 'nullable|string|size:3']);
+        return response()->json(['data' => ['as_of' => $data['as_of'] ?? now()->toDateString(), 'timezone' => config('app.timezone'), 'by_currency' => $this->receivableService->aging($data), 'definitions' => ['current' => 'Issued receivables not overdue as of the selected date.', 'overdue' => 'Effective outstanding balance grouped by days past due.', 'unknown_due_date' => 'Issued receivables without a due date; no due date was fabricated.']]]); 
     }
 
     public function transactions(Request $request)
