@@ -119,10 +119,36 @@ class PlatformAdminController extends Controller
         $subscription = $client->subscriptions()->with('package:id,name')->latest('created_at')->first();
         $membershipQuery = DB::table('client_memberships')->where('client_id', $client->id);
         $counts = ['members' => (clone $membershipQuery)->count(), 'active_members' => (clone $membershipQuery)->where('status', 'active')->count()];
+        $membershipStatuses = (clone $membershipQuery)->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->map(fn ($value): int => (int) $value)->all();
         foreach (['projects' => 'projects', 'campaigns' => 'marketing_campaigns', 'invoices' => 'finance_invoices', 'support_tickets' => 'support_tickets'] as $key => $table) {
             $counts[$key] = Schema::hasTable($table) && Schema::hasColumn($table, 'client_id') ? DB::table($table)->where('client_id', $client->id)->count() : null;
         }
-        return response()->json(['data' => ['tenant' => $client->load(['company', 'user:id,name,email']), 'owner' => $client->user, 'branding' => TenantBranding::where('client_id', $client->id)->first(), 'localization' => TenantLocalization::where('client_id', $client->id)->first(), 'domains' => TenantDomain::where('client_id', $client->id)->get(), 'counts' => $counts, 'subscription' => $subscription ? ['id' => $subscription->id, 'status' => $subscription->status, 'plan_name' => $subscription->package?->name, 'currency' => $subscription->currency, 'billing_frequency' => $subscription->billing_frequency, 'next_billing_at' => $subscription->next_billing_at?->toDateString()] : null, 'legal_entities' => ['status' => 'unavailable', 'items' => [], 'reason' => 'Finance legal entities are not linked to a tenant/client in the current schema.'], 'workspace_access' => ['status' => 'configuration_required', 'items' => [], 'reason' => 'No authoritative tenant workspace entitlement registry is configured yet.'], 'warnings' => array_values(array_filter([$client->status === 'prospect' ? 'Tenant has not completed activation.' : null, $client->user === null ? 'No linked portal owner account is configured.' : null, $counts['active_members'] === 0 ? 'No active tenant membership is configured.' : null]))]]);
+        $legalEntities = ['status' => 'unavailable', 'items' => [], 'reason' => 'Finance legal entities are not linked to a tenant/client in the current schema.'];
+        $workspaceAccess = ['status' => 'configuration_required', 'items' => [], 'reason' => 'No authoritative tenant workspace entitlement registry is configured yet.'];
+        $notConfigured = static fn (string $label): array => ['status' => 'not_configured', 'count' => null, 'reason' => "No tenant-scoped {$label} registry is configured yet."];
+        $overview = [
+            'membership_status' => [
+                'total' => $counts['members'],
+                'active' => $membershipStatuses['active'] ?? 0,
+                'pending' => $membershipStatuses['pending'] ?? 0,
+                'suspended' => $membershipStatuses['suspended'] ?? 0,
+                'revoked' => $membershipStatuses['revoked'] ?? 0,
+                'by_status' => $membershipStatuses,
+            ],
+            'resources' => [
+                'users' => ['status' => 'available', 'count' => $counts['members'], 'reason' => 'Tenant membership records are the current authoritative user association.'],
+                'employees' => $notConfigured('employee'),
+                'legal_entities' => ['status' => $legalEntities['status'], 'count' => null, 'reason' => $legalEntities['reason']],
+                'branches' => $notConfigured('branch'),
+                'departments' => $notConfigured('department'),
+                'teams' => $notConfigured('team'),
+                'roles' => ['status' => 'platform_only', 'count' => null, 'reason' => 'The current roles and permissions registry is global; tenant-scoped role assignments are not implemented.'],
+                'workspaces' => ['status' => $workspaceAccess['status'], 'count' => null, 'reason' => $workspaceAccess['reason']],
+            ],
+            'capacity' => ['status' => 'unavailable', 'used' => $counts['active_members'], 'limit' => null, 'reason' => 'The current subscription/package schema does not expose an authoritative tenant seat or workspace capacity.'],
+            'confidential_data_boundary' => 'This overview excludes tenant internal ledger, payroll, bank, tax, and other confidential finance records.',
+        ];
+        return response()->json(['data' => ['tenant' => $client->load(['company', 'user:id,name,email']), 'owner' => $client->user, 'branding' => TenantBranding::where('client_id', $client->id)->first(), 'localization' => TenantLocalization::where('client_id', $client->id)->first(), 'domains' => TenantDomain::where('client_id', $client->id)->get(), 'counts' => $counts, 'overview' => $overview, 'subscription' => $subscription ? ['id' => $subscription->id, 'status' => $subscription->status, 'plan_name' => $subscription->package?->name, 'currency' => $subscription->currency, 'billing_frequency' => $subscription->billing_frequency, 'next_billing_at' => $subscription->next_billing_at?->toDateString()] : null, 'legal_entities' => $legalEntities, 'workspace_access' => $workspaceAccess, 'warnings' => array_values(array_filter([$client->status === 'prospect' ? 'Tenant has not completed activation.' : null, $client->user === null ? 'No linked portal owner account is configured.' : null, $counts['active_members'] === 0 ? 'No active tenant membership is configured.' : null]))]]);
     }
 
     public function tenantBilling(Client $client): mixed

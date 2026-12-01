@@ -42,6 +42,30 @@ class PlatformTenantManagementTest extends TestCase
         $this->actingAs($admin, 'sanctum')->deleteJson('/api/admin/platform/tenants/'.$tenant->id)->assertMethodNotAllowed();
     }
 
+    public function test_tenant_detail_returns_membership_kpis_without_inventing_unscoped_organization_data(): void
+    {
+        $admin = $this->admin();
+        $tenant = Client::create(['identifier' => 'TEN-KPIS', 'full_name' => 'KPI tenant', 'status' => 'active']);
+        $active = User::factory()->create();
+        $pending = User::factory()->create();
+        DB::table('client_memberships')->insert([
+            ['client_id' => $tenant->id, 'user_id' => $active->id, 'role' => 'owner', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()],
+            ['client_id' => $tenant->id, 'user_id' => $pending->id, 'role' => 'viewer', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/admin/platform/tenants/'.$tenant->id)
+            ->assertOk()
+            ->assertJsonPath('data.overview.membership_status.total', 2)
+            ->assertJsonPath('data.overview.membership_status.active', 1)
+            ->assertJsonPath('data.overview.membership_status.pending', 1)
+            ->assertJsonPath('data.overview.resources.users.status', 'available')
+            ->assertJsonPath('data.overview.resources.branches.status', 'not_configured')
+            ->assertJsonPath('data.overview.resources.roles.status', 'platform_only')
+            ->assertJsonPath('data.overview.capacity.limit', null)
+            ->assertJsonPath('data.legal_entities.items', [])
+            ->assertJsonPath('data.workspace_access.items', []);
+    }
+
     public function test_non_platform_operator_cannot_read_or_change_tenant_records(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
