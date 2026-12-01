@@ -27,6 +27,12 @@ const sections: Record<string, { label: string; path?: string; permission: strin
   passkeys: { label: "Passkeys", permission: "security.mfa.manage" },
   policies: { label: "Policies", permission: "security.policies.manage" },
   "api-security": { label: "API security", permission: "security.dashboard.view" },
+  credentials: { label: "API credentials", path: "/admin/security/governance/credentials", permission: "security.credentials.manage" },
+  "privacy-requests": { label: "Privacy requests", path: "/admin/security/governance/privacy-requests", permission: "security.privacy.manage" },
+  compliance: { label: "Compliance controls", path: "/admin/security/governance/compliance-controls", permission: "security.compliance.manage" },
+  risks: { label: "Risk register", path: "/admin/security/governance/risks", permission: "security.risk.manage" },
+  "data-inventory": { label: "Data inventory", path: "/admin/security/governance/data-inventory", permission: "security.data.manage" },
+  "recovery-plans": { label: "Recovery plans", path: "/admin/security/governance/recovery-plans", permission: "security.dr.manage" },
   "db-security": { label: "Database security", permission: "security.dashboard.view" },
   "file-security": { label: "File security", permission: "security.dashboard.view" },
 };
