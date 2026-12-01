@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AdminSocialController;
 use App\Http\Controllers\Api\AdminWebsiteBuilderController;
 use App\Http\Controllers\Api\AdminCommerceController;
 use App\Http\Controllers\Api\AdminResourcePlanningController;
+use App\Http\Controllers\Api\AdminUnifiedController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -226,6 +227,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/requests', [AdminResourcePlanningController::class, 'requests'])->middleware('permission:operations.requests.view');
         Route::post('/requests', [AdminResourcePlanningController::class, 'storeRequest'])->middleware('permission:operations.requests.manage');
         Route::post('/requests/{requestId}/submit', [AdminResourcePlanningController::class, 'submitRequest'])->middleware('permission:operations.requests.approve')->whereNumber('requestId');
+    });
+    Route::prefix('unified')->middleware('permission:unified.dashboard.view')->group(function () {
+        Route::get('/dashboard', [AdminUnifiedController::class, 'dashboard']);
+        Route::get('/modules', [AdminUnifiedController::class, 'modules'])->middleware('permission:unified.modules.view');
+        Route::get('/search', [AdminUnifiedController::class, 'search'])->middleware('permission:unified.search.view');
     });
     Route::prefix('crm')->middleware('permission:crm.read')->group(function () {
         Route::get('/dashboard', [AdminCrmController::class, 'dashboardFiltered']);
