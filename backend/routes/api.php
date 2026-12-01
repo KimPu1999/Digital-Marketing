@@ -49,6 +49,8 @@ use App\Http\Controllers\Api\PublicContentController;
 use App\Http\Controllers\Api\PublicPageController;
 use App\Http\Controllers\Api\PublicSettingsController;
 use App\Http\Controllers\Api\QuoteRequestController;
+use App\Http\Controllers\Api\BusinessRegistrationController;
+use App\Http\Controllers\Api\OnboardingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', static fn () => response()->json([
@@ -83,6 +85,7 @@ Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:pu
 Route::post('/quote-requests', [QuoteRequestController::class, 'store'])->middleware('throttle:public-quotes');
 Route::post('/marketing/webhooks/{provider}', [AdminMarketingController::class, 'webhook'])->middleware('throttle:public-leads');
 Route::post('/analytics/events', [AnalyticsTrackingController::class, 'store'])->middleware('throttle:public-leads');
+Route::get('/business-registration/plans', [BusinessRegistrationController::class, 'plans']);
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:admin-login');
@@ -99,6 +102,19 @@ Route::prefix('auth')->group(function () {
         Route::put('/profile', [AuthController::class, 'updateProfile']);
         Route::put('/password', [AuthController::class, 'changePassword']);
     });
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/business-registration', [BusinessRegistrationController::class, 'store'])->middleware('throttle:public-leads');
+    Route::get('/business-registration/status', [BusinessRegistrationController::class, 'status']);
+    Route::patch('/business-registration/{id}', [BusinessRegistrationController::class, 'update'])->whereNumber('id');
+    Route::post('/business-registration/{id}/select-plan', [BusinessRegistrationController::class, 'selectPlan'])->middleware('throttle:public-leads')->whereNumber('id');
+    Route::post('/business-registration/{id}/submit', [BusinessRegistrationController::class, 'submit'])->middleware('throttle:public-leads')->whereNumber('id');
+    Route::get('/onboarding', [OnboardingController::class, 'index']);
+    Route::get('/onboarding/tasks', [OnboardingController::class, 'tasks']);
+    Route::post('/onboarding/tasks/{task}/complete', [OnboardingController::class, 'completeTask']);
+    Route::get('/onboarding/workspaces', [OnboardingController::class, 'workspaces']);
+    Route::get('/onboarding/provisioning-status', [OnboardingController::class, 'provisioningStatus']);
 });
 
 Route::prefix('account/security')->middleware(['auth:sanctum', 'security.session'])->group(function () {
