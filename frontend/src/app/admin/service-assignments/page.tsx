@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import { adminGet, adminMutate } from "@/lib/admin-api";
 
-type Page<T> = { data: T[]; meta?: { total?: number } };
+type ApiPage<T> = { data: T[] | { data?: T[]; meta?: { total?: number } } };
 type Client = { id: number; full_name: string; identifier: string };
 type Service = { id: number; title: string; status: string };
 type Assignment = { id: number; number: string; client_id: number; status: string; client_visible: boolean; amount: string; currency: string; items?: { service?: { title?: string } }[] };
 
+function rows<T>(payload: T[] | { data?: T[] } | undefined): T[] {
+  return Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [];
+}
+
 export default function ServiceAssignmentsPage() {
   const [clients, setClients] = useState<Client[]>([]); const [services, setServices] = useState<Service[]>([]); const [items, setItems] = useState<Assignment[]>([]); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [saving, setSaving] = useState(false); const [form, setForm] = useState({ client_id: "", service_id: "", amount: "0", currency: "USD", billing_frequency: "monthly", status: "pending", starts_at: "", client_visible: false, client_note: "" });
-  async function load() { try { const [clientResponse, serviceResponse, assignmentResponse] = await Promise.all([adminGet<Page<Client>>("/admin/service-assignments/clients?per_page=100"), adminGet<Page<Service>>("/admin/content/services?per_page=100"), adminGet<Page<Assignment>>("/admin/service-assignments?per_page=100")]); setClients(clientResponse.data); setServices(serviceResponse.data); setItems(assignmentResponse.data); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load service assignments."); } }
+  async function load() { try { const [clientResponse, serviceResponse, assignmentResponse] = await Promise.all([adminGet<ApiPage<Client>>("/admin/service-assignments/clients?per_page=100"), adminGet<ApiPage<Service>>("/admin/content/services?per_page=100"), adminGet<ApiPage<Assignment>>("/admin/service-assignments?per_page=100")]); setClients(rows(clientResponse.data)); setServices(rows(serviceResponse.data)); setItems(rows(assignmentResponse.data)); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load service assignments."); } }
   // The initial fetch hydrates this admin screen from the API.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, []);

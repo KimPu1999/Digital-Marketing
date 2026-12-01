@@ -33,6 +33,7 @@ use App\Services\FinanceMoney;
 use App\Services\FinanceSupplierService;
 use App\Services\FinanceReceivableService;
 use App\Services\FinanceBankAccountService;
+use App\Services\FinanceRevenueService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -40,7 +41,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService) {}
 
     public function dashboard(Request $request)
     {
@@ -610,6 +611,12 @@ class AdminFinanceController extends Controller
     {
         $query = FinanceBankAccount::query()->where('status', '!=', 'archived')->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())))->when($request->filled('search'), fn ($builder) => $builder->where(fn ($nested) => $nested->where('display_name', 'like', '%'.$request->string('search')->toString().'%')->orWhere('reference', 'like', '%'.$request->string('search')->toString().'%')));
         return response()->json(['data' => $query->latest()->paginate($this->perPage($request))]);
+    }
+
+    public function revenueOverview(Request $request)
+    {
+        $data = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
+        return response()->json(['data' => $this->revenueService->overview($data)]);
     }
 
     public function storeBankAccount(Request $request)

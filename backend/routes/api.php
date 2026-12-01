@@ -475,6 +475,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/banking/accounts', [AdminFinanceController::class, 'bankAccounts'])->middleware('permission:finance.banking.read');
         Route::post('/banking/accounts', [AdminFinanceController::class, 'storeBankAccount'])->middleware('permission:finance.banking.manage');
         Route::post('/banking/accounts/{id}/status', [AdminFinanceController::class, 'updateBankAccountStatus'])->middleware('permission:finance.banking.manage')->whereNumber('id');
+        Route::get('/revenue/overview', [AdminFinanceController::class, 'revenueOverview'])->middleware('permission:finance.revenue.read');
+        Route::get('/revenue-overview', [AdminFinanceController::class, 'revenueOverview'])->middleware('permission:finance.revenue.read');
     });
     Route::prefix('analytics')->middleware('permission:analytics.dashboard.view')->group(function () {
         Route::get('/dashboard', [AdminBusinessIntelligenceController::class, 'dashboard']);
