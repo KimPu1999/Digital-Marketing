@@ -16,6 +16,7 @@ Object.assign(requiredPermissions, { "Outstanding invoices": "finance.receivable
 Object.assign(requiredPermissions, { "Bank accounts": "finance.banking.read" });
 Object.assign(requiredPermissions, { "Revenue overview": "finance.revenue.read" });
 Object.assign(requiredPermissions, { "FP&A overview": "finance.planning.read", "Annual budgets": "finance.planning.read" });
+Object.assign(requiredPermissions, { "Accounting overview": "finance.accounting.read", "Chart of accounts": "finance.accounting.read", "Journal entries": "finance.accounting.read", "Trial balance": "finance.accounting.read", "Profit & loss": "finance.accounting.read", "Balance sheet": "finance.accounting.read" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -159,6 +160,12 @@ const navigation: NavigationItem[] = [
   { label: "Revenue overview", href: "/admin/finance/revenue-overview", icon: "↗", group: "Finance" },
   { label: "FP&A overview", href: "/admin/finance/planning-overview", icon: "◒", group: "Financial planning" },
   { label: "Annual budgets", href: "/admin/finance/planning-budgets", icon: "▦", group: "Financial planning" },
+  { label: "Accounting overview", href: "/admin/finance/accounting-overview", icon: "◉", group: "Accounting" },
+  { label: "Chart of accounts", href: "/admin/finance/accounting-accounts", icon: "▦", group: "Accounting" },
+  { label: "Journal entries", href: "/admin/finance/accounting-journals", icon: "≡", group: "Accounting" },
+  { label: "Trial balance", href: "/admin/finance/accounting-trial-balance", icon: "▥", group: "Accounting" },
+  { label: "Profit & loss", href: "/admin/finance/accounting-profit-loss", icon: "↗", group: "Accounting" },
+  { label: "Balance sheet", href: "/admin/finance/accounting-balance-sheet", icon: "▤", group: "Accounting" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },

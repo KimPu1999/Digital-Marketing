@@ -483,6 +483,19 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/planning/budgets/{id}/submit', [AdminFinanceController::class, 'submitPlanningBudget'])->middleware('permission:finance.planning.manage')->whereNumber('id');
         Route::post('/planning/budgets/{id}/approve', [AdminFinanceController::class, 'approvePlanningBudget'])->middleware('permission:finance.planning.approve')->whereNumber('id');
         Route::post('/planning/budgets/{id}/activate', [AdminFinanceController::class, 'activatePlanningBudget'])->middleware('permission:finance.planning.manage')->whereNumber('id');
+        Route::get('/accounting/overview', [AdminFinanceController::class, 'accountingOverview'])->middleware('permission:finance.accounting.read');
+        Route::get('/accounting/books', [AdminFinanceController::class, 'accountingBooks'])->middleware('permission:finance.accounting.read');
+        Route::post('/accounting/books', [AdminFinanceController::class, 'storeAccountingBook'])->middleware('permission:finance.accounting.manage');
+        Route::get('/accounting/accounts', [AdminFinanceController::class, 'accountingAccounts'])->middleware('permission:finance.accounting.read');
+        Route::post('/accounting/accounts', [AdminFinanceController::class, 'storeAccountingAccount'])->middleware('permission:finance.accounting.manage');
+        Route::get('/accounting/journals', [AdminFinanceController::class, 'accountingJournals'])->middleware('permission:finance.accounting.read');
+        Route::post('/accounting/journals', [AdminFinanceController::class, 'storeAccountingJournal'])->middleware('permission:finance.accounting.manage');
+        Route::post('/accounting/journals/{id}/submit', [AdminFinanceController::class, 'submitAccountingJournal'])->middleware('permission:finance.accounting.manage')->whereNumber('id');
+        Route::post('/accounting/journals/{id}/approve', [AdminFinanceController::class, 'approveAccountingJournal'])->middleware('permission:finance.accounting.approve')->whereNumber('id');
+        Route::post('/accounting/journals/{id}/post', [AdminFinanceController::class, 'postAccountingJournal'])->middleware('permission:finance.accounting.post')->whereNumber('id');
+        Route::get('/accounting/trial-balance', [AdminFinanceController::class, 'accountingTrialBalance'])->middleware('permission:finance.accounting.read');
+        Route::get('/accounting/profit-loss', [AdminFinanceController::class, 'accountingProfitLoss'])->middleware('permission:finance.accounting.read');
+        Route::get('/accounting/balance-sheet', [AdminFinanceController::class, 'accountingBalanceSheet'])->middleware('permission:finance.accounting.read');
     });
     Route::prefix('analytics')->middleware('permission:analytics.dashboard.view')->group(function () {
         Route::get('/dashboard', [AdminBusinessIntelligenceController::class, 'dashboard']);

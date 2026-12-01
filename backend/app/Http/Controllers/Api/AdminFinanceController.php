@@ -19,6 +19,9 @@ use App\Models\FinancePaymentMethod;
 use App\Models\FinancePaymentProof;
 use App\Models\FinancePaymentVerification;
 use App\Models\FinancePlanningBudget;
+use App\Models\FinanceAccountingAccount;
+use App\Models\FinanceAccountingBook;
+use App\Models\FinanceAccountingJournal;
 use App\Models\FinanceRefund;
 use App\Models\FinanceSubscription;
 use App\Models\FinanceTaxRate;
@@ -36,6 +39,7 @@ use App\Services\FinanceReceivableService;
 use App\Services\FinanceBankAccountService;
 use App\Services\FinanceRevenueService;
 use App\Services\FinancePlanningService;
+use App\Services\FinanceAccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -43,7 +47,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService, private readonly FinancePlanningService $planningService) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService, private readonly FinanceRevenueService $revenueService, private readonly FinancePlanningService $planningService, private readonly FinanceAccountingService $accountingService) {}
 
     public function dashboard(Request $request)
     {
@@ -685,6 +689,99 @@ class AdminFinanceController extends Controller
         $data = $request->validate(['reason' => 'nullable|string|max:2000']);
         $budget = FinancePlanningBudget::findOrFail($id);
         return response()->json(['data' => $this->planningService->activate($budget, (int) $request->user()->id, $data['reason'] ?? null)]);
+    }
+
+    public function accountingOverview(Request $request)
+    {
+        return response()->json(['data' => $this->accountingService->overview()]);
+    }
+
+    public function accountingBooks(Request $request)
+    {
+        return response()->json(['data' => FinanceAccountingBook::withCount(['accounts', 'journals'])->with('periods')->orderBy('name')->get()]);
+    }
+
+    public function storeAccountingBook(Request $request)
+    {
+        $data = $request->validate([
+            'reference' => 'nullable|string|max:80|unique:finance_accounting_books,reference',
+            'name' => 'required|string|max:180',
+            'legal_entity' => 'nullable|string|max:180',
+            'functional_currency' => 'required|string|size:3',
+            'reporting_currency' => 'nullable|string|size:3',
+            'framework' => 'nullable|string|max:80',
+            'timezone' => 'nullable|string|max:80',
+            'fiscal_year_start_month' => 'nullable|integer|min:1|max:12',
+            'fiscal_year' => 'nullable|integer|min:2000|max:2100',
+            'starter_template' => 'boolean',
+        ]);
+        return response()->json(['data' => $this->accountingService->createBook($data, (int) $request->user()->id)], 201);
+    }
+
+    public function accountingAccounts(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'nullable|exists:finance_accounting_books,id', 'status' => 'nullable|in:active,archived', 'account_class' => 'nullable|in:asset,liability,equity,revenue,expense']);
+        $data['book_id'] ??= FinanceAccountingBook::where('status', 'active')->value('id');
+        $accounts = FinanceAccountingAccount::query()->where('book_id', $data['book_id'])->when(isset($data['status']), fn ($query) => $query->where('status', $data['status']))->when(isset($data['account_class']), fn ($query) => $query->where('account_class', $data['account_class']))->with('parent')->orderBy('code')->get();
+        return response()->json(['data' => $accounts]);
+    }
+
+    public function storeAccountingAccount(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'required|exists:finance_accounting_books,id', 'code' => 'required|string|max:30', 'name' => 'required|string|max:180', 'account_class' => 'required|in:asset,liability,equity,revenue,expense', 'account_group' => 'nullable|string|max:80', 'parent_id' => 'nullable|exists:finance_accounting_accounts,id', 'normal_balance' => 'nullable|in:debit,credit', 'posting_allowed' => 'boolean', 'control_account' => 'boolean', 'statement_section' => 'nullable|string|max:120', 'currency' => 'nullable|string|size:3', 'effective_from' => 'nullable|date']);
+        $book = FinanceAccountingBook::findOrFail($data['book_id']);
+        return response()->json(['data' => $this->accountingService->createAccount($book, $data)], 201);
+    }
+
+    public function accountingJournals(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'nullable|exists:finance_accounting_books,id', 'status' => 'nullable|in:draft,submitted,approved,posted', 'per_page' => 'nullable|integer|min:1|max:100']);
+        $data['book_id'] ??= FinanceAccountingBook::where('status', 'active')->value('id');
+        $journals = FinanceAccountingJournal::query()->where('book_id', $data['book_id'])->when(isset($data['status']), fn ($query) => $query->where('status', $data['status']))->with(['lines.account', 'period'])->latest('entry_date')->paginate($data['per_page'] ?? 25);
+        return response()->json(['data' => $journals]);
+    }
+
+    public function storeAccountingJournal(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'required|exists:finance_accounting_books,id', 'entry_date' => 'required|date', 'currency' => 'required|string|size:3', 'journal_type' => 'nullable|string|max:80', 'description' => 'nullable|string|max:5000', 'source_type' => 'nullable|string|max:120', 'source_id' => 'nullable|integer', 'idempotency_key' => 'nullable|string|max:180', 'lines' => 'required|array|min:2', 'lines.*.account_id' => 'required|integer', 'lines.*.description' => 'nullable|string|max:500', 'lines.*.debit' => 'nullable|numeric|min:0', 'lines.*.credit' => 'nullable|numeric|min:0', 'lines.*.currency' => 'nullable|string|size:3', 'lines.*.exchange_rate' => 'nullable|numeric|min:0', 'lines.*.project_id' => 'nullable|exists:projects,id', 'lines.*.client_id' => 'nullable|exists:clients,id', 'lines.*.cost_center' => 'nullable|string|max:120']);
+        $book = FinanceAccountingBook::findOrFail($data['book_id']);
+        return response()->json(['data' => $this->accountingService->createDraftJournal($book, $data, (int) $request->user()->id)], 201);
+    }
+
+    public function submitAccountingJournal(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->accountingService->submit(FinanceAccountingJournal::findOrFail($id), (int) $request->user()->id)]);
+    }
+
+    public function approveAccountingJournal(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->accountingService->approve(FinanceAccountingJournal::findOrFail($id), (int) $request->user()->id)]);
+    }
+
+    public function postAccountingJournal(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->accountingService->post(FinanceAccountingJournal::findOrFail($id), (int) $request->user()->id)]);
+    }
+
+    public function accountingTrialBalance(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'nullable|exists:finance_accounting_books,id', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
+        $data['book_id'] ??= FinanceAccountingBook::where('status', 'active')->value('id');
+        return response()->json(['data' => $this->accountingService->trialBalance($data)]);
+    }
+
+    public function accountingProfitLoss(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'nullable|exists:finance_accounting_books,id', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
+        $data['book_id'] ??= FinanceAccountingBook::where('status', 'active')->value('id');
+        return response()->json(['data' => $this->accountingService->profitAndLoss($data)]);
+    }
+
+    public function accountingBalanceSheet(Request $request)
+    {
+        $data = $request->validate(['book_id' => 'nullable|exists:finance_accounting_books,id', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'currency' => 'nullable|string|size:3']);
+        $data['book_id'] ??= FinanceAccountingBook::where('status', 'active')->value('id');
+        return response()->json(['data' => $this->accountingService->balanceSheet($data)]);
     }
 
     public function storeBankAccount(Request $request)
