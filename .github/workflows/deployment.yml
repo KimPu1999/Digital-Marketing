@@ -1,0 +1,42 @@
+name: Deployment artifact verification
+
+on:
+  push:
+    paths:
+      - "backend/Dockerfile"
+      - "frontend/Dockerfile"
+      - "deployment/**"
+      - ".github/workflows/deployment.yml"
+  pull_request:
+    paths:
+      - "backend/Dockerfile"
+      - "frontend/Dockerfile"
+      - "deployment/**"
+      - ".github/workflows/deployment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate deployment scripts
+        run: |
+          bash -n deployment/scripts/*.sh
+          test -x deployment/scripts/validate-environment.sh
+          test -x deployment/scripts/smoke-test.sh
+      - name: Validate compose shape without secrets
+        run: |
+          cp backend/.env.example backend/.env.production
+          APP_KEY=ci-only DB_DATABASE=northstar_ci DB_USERNAME=ci DB_PASSWORD=ci REDIS_PASSWORD=ci NEXT_PUBLIC_API_URL=https://ci.example.invalid/api NEXT_PUBLIC_SITE_URL=https://ci.example.invalid docker compose -f deployment/compose/compose.production.yml config >/tmp/compose.yml
+          grep -q 'private:' /tmp/compose.yml
+          grep -q 'queue-critical' /tmp/compose.yml
+      - name: Build backend image
+        run: docker build --file backend/Dockerfile --tag digital-marketing-backend:ci backend
+      - name: Build frontend image
+        run: docker build --file frontend/Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://ci.example.invalid/api --build-arg NEXT_PUBLIC_SITE_URL=https://ci.example.invalid --tag digital-marketing-frontend:ci frontend

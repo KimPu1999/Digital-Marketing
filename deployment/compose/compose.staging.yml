@@ -1,0 +1,14 @@
+services:
+  gateway:
+    extends: { file: compose.production.yml, service: gateway }
+    ports: ["8080:80"]
+  frontend:
+    extends: { file: compose.production.yml, service: frontend }
+  backend:
+    extends: { file: compose.production.yml, service: backend }
+  database:
+    extends: { file: compose.production.yml, service: database }
+  redis:
+    extends: { file: compose.production.yml, service: redis }
+networks: { public: {}, private: { internal: true } }
+volumes: { db-data: {}, redis-data: {} }
