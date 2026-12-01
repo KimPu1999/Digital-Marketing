@@ -44,16 +44,18 @@ class AdminFinanceController extends Controller
             $query->when($currency, fn ($builder) => $builder->where('currency', $currency));
             $query->when($request->filled('client_id'), fn ($builder) => $builder->where('client_id', $request->integer('client_id')));
         }
-        $invoiced = $invoiceQuery->get(['currency', 'total', 'paid_amount', 'credit_amount', 'due_date', 'status']);
+        $invoiced = $invoiceQuery->get(['currency', 'total', 'paid_amount', 'credit_amount', 'due_date', 'status', 'project_id', 'client_id']);
         $payments = $paymentQuery->get(['currency', 'amount', 'confirmed_at']);
         $expenses = $expenseQuery->get(['currency', 'amount', 'paid_at', 'expense_date']);
         $byCurrency = [];
+        $billedStatuses = ['approved', 'issued', 'partially_paid', 'paid', 'overdue'];
         foreach ($invoiced as $invoice) {
             $currencyCode = $invoice->currency;
-            $byCurrency[$currencyCode] ??= ['invoiced' => '0', 'confirmed_payments' => '0', 'outstanding' => '0', 'overdue' => '0', 'expenses' => '0', 'net_cash_flow' => '0'];
+            $byCurrency[$currencyCode] ??= ['invoiced' => '0', 'billed' => '0', 'confirmed_payments' => '0', 'outstanding' => '0', 'overdue' => '0', 'expenses' => '0', 'direct_project_costs' => '0', 'gross_profit' => '0', 'operating_profit' => '0', 'net_cash_flow' => '0'];
             $byCurrency[$currencyCode]['invoiced'] = $this->money->add($byCurrency[$currencyCode]['invoiced'], (string) $invoice->total);
+            if (in_array($invoice->status, $billedStatuses, true)) $byCurrency[$currencyCode]['billed'] = $this->money->add($byCurrency[$currencyCode]['billed'], (string) $invoice->total);
             $balance = $this->money->subtract((string) $invoice->total, $this->money->add((string) $invoice->paid_amount, (string) $invoice->credit_amount));
-            if ($this->money->compare($balance, '0') > 0) {
+            if (in_array($invoice->status, $billedStatuses, true) && $this->money->compare($balance, '0') > 0) {
                 $byCurrency[$currencyCode]['outstanding'] = $this->money->add($byCurrency[$currencyCode]['outstanding'], $balance);
                 if ($invoice->due_date && $invoice->due_date->isPast()) {
                     $byCurrency[$currencyCode]['overdue'] = $this->money->add($byCurrency[$currencyCode]['overdue'], $balance);
@@ -61,16 +63,29 @@ class AdminFinanceController extends Controller
             }
         }
         foreach ($payments as $payment) {
-            $byCurrency[$payment->currency] ??= ['invoiced' => '0', 'confirmed_payments' => '0', 'outstanding' => '0', 'overdue' => '0', 'expenses' => '0', 'net_cash_flow' => '0'];
+            $byCurrency[$payment->currency] ??= ['invoiced' => '0', 'billed' => '0', 'confirmed_payments' => '0', 'outstanding' => '0', 'overdue' => '0', 'expenses' => '0', 'direct_project_costs' => '0', 'gross_profit' => '0', 'operating_profit' => '0', 'net_cash_flow' => '0'];
             $byCurrency[$payment->currency]['confirmed_payments'] = $this->money->add($byCurrency[$payment->currency]['confirmed_payments'], (string) $payment->amount);
         }
         foreach ($expenses as $expense) {
-            $byCurrency[$expense->currency] ??= ['invoiced' => '0', 'confirmed_payments' => '0', 'outstanding' => '0', 'overdue' => '0', 'expenses' => '0', 'net_cash_flow' => '0'];
+            $byCurrency[$expense->currency] ??= ['invoiced' => '0', 'billed' => '0', 'confirmed_payments' => '0', 'outstanding' => '0', 'overdue' => '0', 'expenses' => '0', 'direct_project_costs' => '0', 'gross_profit' => '0', 'operating_profit' => '0', 'net_cash_flow' => '0'];
             $byCurrency[$expense->currency]['expenses'] = $this->money->add($byCurrency[$expense->currency]['expenses'], (string) $expense->amount);
+            if ($expense->project_id) $byCurrency[$expense->currency]['direct_project_costs'] = $this->money->add($byCurrency[$expense->currency]['direct_project_costs'], (string) $expense->amount);
         }
         foreach ($byCurrency as $code => $totals) {
+            $byCurrency[$code]['gross_profit'] = $this->money->subtract($totals['billed'], $totals['direct_project_costs']);
+            $byCurrency[$code]['operating_profit'] = $this->money->subtract($totals['billed'], $totals['expenses']);
             $byCurrency[$code]['net_cash_flow'] = $this->money->subtract($totals['confirmed_payments'], $totals['expenses']);
         }
+        $aging = [];
+        foreach ($invoiced as $invoice) {
+            $balance = $this->money->subtract((string) $invoice->total, $this->money->add((string) $invoice->paid_amount, (string) $invoice->credit_amount));
+            if (! in_array($invoice->status, $billedStatuses, true) || $this->money->compare($balance, '0') <= 0) continue;
+            $bucket = ! $invoice->due_date || $invoice->due_date->isFuture() ? 'current' : ($invoice->due_date->diffInDays(today()) <= 30 ? '1_30' : ($invoice->due_date->diffInDays(today()) <= 60 ? '31_60' : '61_plus'));
+            $aging[$invoice->currency] ??= ['current' => '0', '1_30' => '0', '31_60' => '0', '61_plus' => '0'];
+            $aging[$invoice->currency][$bucket] = $this->money->add($aging[$invoice->currency][$bucket], $balance);
+        }
+        $approvedHours = (float) DB::table('project_time_entries')->where('approval_status', 'approved')->whereNotNull('ended_at')->whereBetween('started_at', [$from, $to])->sum('duration_minutes') / 60;
+        $pendingApprovals = FinancePaymentProof::whereIn('status', ['submitted', 'under_review'])->count() + FinanceExpense::whereIn('status', ['submitted', 'under_review', 'pending_approval'])->count() + FinanceInvoice::where('status', 'pending_approval')->count();
         $activeSubscriptions = FinanceSubscription::where('status', 'active')->when($currency, fn ($query) => $query->where('currency', $currency))->get(['amount', 'billing_frequency', 'currency']);
         $mrrByCurrency = [];
         foreach ($activeSubscriptions as $subscription) {
@@ -93,7 +108,7 @@ class AdminFinanceController extends Controller
             $trends[$month]['expenses'] = $this->money->add($trends[$month]['expenses'], (string) $expense->amount);
         }
 
-        return response()->json(['data' => ['filters' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'currency' => $currency], 'by_currency' => $byCurrency, 'kpis' => ['total_invoiced' => $this->sumCurrency($byCurrency, 'invoiced'), 'confirmed_payments' => $this->sumCurrency($byCurrency, 'confirmed_payments'), 'outstanding_receivables' => $this->sumCurrency($byCurrency, 'outstanding'), 'overdue_receivables' => $this->sumCurrency($byCurrency, 'overdue'), 'approved_expenses' => $this->sumCurrency($byCurrency, 'expenses'), 'net_cash_flow' => $this->sumCurrency($byCurrency, 'net_cash_flow'), 'pending_payment_verification' => FinancePaymentProof::whereIn('status', ['submitted', 'under_review'])->count(), 'active_subscriptions' => $activeSubscriptions->count(), 'monthly_recurring_revenue' => $currency ? ($mrrByCurrency[$currency] ?? '0') : (count($mrrByCurrency) === 1 ? array_values($mrrByCurrency)[0] : null), 'annual_recurring_revenue' => $currency ? ($arrByCurrency[$currency] ?? '0') : (count($arrByCurrency) === 1 ? array_values($arrByCurrency)[0] : null), 'mrr_by_currency' => $mrrByCurrency, 'arr_by_currency' => $arrByCurrency], 'trends' => array_values($trends), 'currency_warning' => count($byCurrency) > 1 && ! $currency ? 'Totals are grouped by currency and are not combined.' : null]]);
+        return response()->json(['data' => ['filters' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'currency' => $currency, 'timezone' => config('app.timezone')], 'by_currency' => $byCurrency, 'aging' => $aging, 'kpis' => ['recognized_revenue' => null, 'total_invoiced' => $this->sumCurrency($byCurrency, 'invoiced'), 'billed_revenue' => $this->sumCurrency($byCurrency, 'billed'), 'confirmed_payments' => $this->sumCurrency($byCurrency, 'confirmed_payments'), 'outstanding_receivables' => $this->sumCurrency($byCurrency, 'outstanding'), 'overdue_receivables' => $this->sumCurrency($byCurrency, 'overdue'), 'approved_expenses' => $this->sumCurrency($byCurrency, 'expenses'), 'direct_project_costs' => $this->sumCurrency($byCurrency, 'direct_project_costs'), 'gross_profit' => $this->sumCurrency($byCurrency, 'gross_profit'), 'operating_profit' => $this->sumCurrency($byCurrency, 'operating_profit'), 'net_cash_flow' => $this->sumCurrency($byCurrency, 'net_cash_flow'), 'approved_billable_hours' => round($approvedHours, 2), 'pending_financial_approvals' => $pendingApprovals, 'pending_payment_verification' => FinancePaymentProof::whereIn('status', ['submitted', 'under_review'])->count(), 'active_subscriptions' => $activeSubscriptions->count(), 'monthly_recurring_revenue' => $currency ? ($mrrByCurrency[$currency] ?? '0') : (count($mrrByCurrency) === 1 ? array_values($mrrByCurrency)[0] : null), 'annual_recurring_revenue' => $currency ? ($arrByCurrency[$currency] ?? '0') : (count($mrrByCurrency) === 1 ? array_values($arrByCurrency)[0] : null), 'mrr_by_currency' => $mrrByCurrency, 'arr_by_currency' => $arrByCurrency], 'trends' => array_values($trends), 'currency_warning' => count($byCurrency) > 1 && ! $currency ? 'Totals are grouped by currency and are not combined.' : null, 'definitions' => ['recognized_revenue' => 'Unavailable: no authoritative revenue-recognition journal/projection exists in the current schema.', 'billed_revenue' => 'Non-draft, non-void invoice totals in the selected period.', 'gross_profit' => 'Billed revenue less approved/paid project-linked expenses; labor cost is excluded when no approved cost rate exists.', 'net_cash_flow' => 'Confirmed cash collections less approved/paid expenses; not a bank balance.']]]);
     }
 
     public function packages(Request $request)

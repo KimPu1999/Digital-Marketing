@@ -1,0 +1,41 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FinanceExpense;
+use App\Models\FinanceInvoice;
+use App\Models\FinancePayment;
+use App\Models\Role;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class DashboardPhaseSevenTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+    }
+
+    public function test_finance_dashboard_reports_precision_safe_profitability_and_aging(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'finance-manager')->firstOrFail());
+        $invoice = FinanceInvoice::create(['number' => 'INV-PHASE07', 'currency' => 'USD', 'total' => '1000.00', 'paid_amount' => '400.00', 'credit_amount' => '100.00', 'status' => 'issued', 'due_date' => today()->subDays(10), 'created_at' => now(), 'updated_at' => now()]);
+        FinancePayment::create(['reference' => 'PAY-PHASE07', 'amount' => '400.00', 'currency' => 'USD', 'status' => 'confirmed', 'confirmed_at' => now(), 'paid_at' => now()]);
+        FinanceExpense::create(['description' => 'Project delivery cost', 'amount' => '200.00', 'currency' => 'USD', 'status' => 'paid', 'expense_date' => today(), 'project_id' => null, 'paid_at' => now()]);
+        DB::table('project_time_entries')->insert(['project_id' => DB::table('projects')->insertGetId(['identifier' => 'PRJ-PHASE07', 'name' => 'Finance project', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]), 'user_id' => $user->id, 'started_at' => now()->subHours(2), 'ended_at' => now(), 'duration_minutes' => 120, 'is_billable' => true, 'approval_status' => 'approved', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/admin/finance/dashboard?from='.today()->toDateString().'&to='.today()->toDateString())->assertOk()
+            ->assertJsonPath('data.kpis.billed_revenue.USD', '1000.00')
+            ->assertJsonPath('data.kpis.confirmed_payments.USD', '400.00')
+            ->assertJsonPath('data.kpis.outstanding_receivables.USD', '500.00')
+            ->assertJsonPath('data.kpis.overdue_receivables.USD', '500.00')
+            ->assertJsonPath('data.kpis.approved_billable_hours', 2);
+    }
+}
