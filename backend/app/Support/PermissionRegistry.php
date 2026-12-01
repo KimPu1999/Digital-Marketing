@@ -195,8 +195,15 @@ final class PermissionRegistry
             'social.listening.manage' => 'Manage social listening records', 'social.influencers.manage' => 'Manage influencer records',
             'social.analytics.view' => 'View social analytics', 'social.settings.manage' => 'Manage social settings',
         ];
+        $websitePermissions = [
+            'websites.view' => 'View websites workspace', 'websites.manage' => 'Manage website projects',
+            'websites.pages.manage' => 'Manage website page drafts', 'websites.pages.review' => 'Review website pages',
+            'websites.publish' => 'Publish approved website pages', 'websites.forms.manage' => 'Manage website forms',
+            'websites.experiments.manage' => 'Manage website experiments', 'websites.domains.manage' => 'Manage website domains',
+            'websites.analytics.view' => 'View website analytics',
+        ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $legacy + $definitions;
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $socialPermissions + $websitePermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */

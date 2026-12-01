@@ -1,0 +1,10 @@
+"use client";
+import { useAdminRequest } from "@/lib/admin-api";
+
+type Dashboard = { data: { websites: number; draft_websites: number; pages: number; pending_reviews: number; forms: number; experiments: number; published_websites: number } };
+export function WebsiteBuilderCenter() {
+  const state = useAdminRequest<Dashboard>("/admin/websites/dashboard", { data: { websites: 0, draft_websites: 0, pages: 0, pending_reviews: 0, forms: 0, experiments: 0, published_websites: 0 } });
+  const data = state.data.data;
+  const cards = [["Websites", data.websites], ["Draft websites", data.draft_websites], ["Builder pages", data.pages], ["Pending reviews", data.pending_reviews], ["Forms", data.forms], ["Experiments", data.experiments], ["Published websites", data.published_websites]];
+  return <main><p className="text-xs font-extrabold uppercase tracking-[0.18em] text-emerald-700">Digital experience control plane</p><h1 className="mt-2 text-3xl font-extrabold">Website builder</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Create structured website drafts, versioned pages, forms, and experiment plans on top of the existing CMS. Production publishing remains approval-gated and uses immutable page revisions.</p>{state.error && <p className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{state.error}</p>}<div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label, value]) => <div className="rounded-2xl border border-slate-200 bg-white p-5" key={String(label)}><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-3 text-2xl font-extrabold text-slate-950">{value}</p></div>)}</div><section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-6"><h2 className="font-extrabold text-amber-950">Safety boundary</h2><p className="mt-2 text-sm leading-6 text-amber-900">Builder documents are schema-validated and cannot contain executable scripts. AI generation, personalization, form delivery, traffic experiments, custom domains, and production publishing require explicit configuration and approval.</p></section></main>;
+}

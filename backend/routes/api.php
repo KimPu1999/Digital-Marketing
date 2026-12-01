@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminAdvertisingController;
 use App\Http\Controllers\Api\AdminSeoIntelligenceController;
 use App\Http\Controllers\Api\AdminSocialController;
+use App\Http\Controllers\Api\AdminWebsiteBuilderController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -133,6 +134,21 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::prefix('websites')->middleware('permission:websites.view')->group(function () {
+        Route::get('/dashboard', [AdminWebsiteBuilderController::class, 'dashboard']);
+        Route::get('/', [AdminWebsiteBuilderController::class, 'websites']);
+        Route::post('/', [AdminWebsiteBuilderController::class, 'storeWebsite'])->middleware('permission:websites.manage');
+        Route::get('/{website}', [AdminWebsiteBuilderController::class, 'showWebsite'])->whereNumber('website');
+        Route::get('/{website}/pages', [AdminWebsiteBuilderController::class, 'pages'])->whereNumber('website');
+        Route::post('/{website}/pages', [AdminWebsiteBuilderController::class, 'storePage'])->middleware('permission:websites.pages.manage')->whereNumber('website');
+        Route::patch('/{website}/pages/{page}', [AdminWebsiteBuilderController::class, 'updatePage'])->middleware('permission:websites.pages.manage')->whereNumber(['website', 'page']);
+        Route::post('/{website}/pages/{page}/submit', [AdminWebsiteBuilderController::class, 'submitPage'])->middleware('permission:websites.pages.review')->whereNumber(['website', 'page']);
+        Route::post('/{website}/pages/{page}/publish', [AdminWebsiteBuilderController::class, 'publishPage'])->middleware('permission:websites.publish')->whereNumber(['website', 'page']);
+        Route::get('/{website}/forms', [AdminWebsiteBuilderController::class, 'forms'])->whereNumber('website');
+        Route::post('/{website}/forms', [AdminWebsiteBuilderController::class, 'storeForm'])->middleware('permission:websites.forms.manage')->whereNumber('website');
+        Route::get('/{website}/experiments', [AdminWebsiteBuilderController::class, 'experiments'])->whereNumber('website');
+        Route::post('/{website}/experiments', [AdminWebsiteBuilderController::class, 'storeExperiment'])->middleware('permission:websites.experiments.manage')->whereNumber('website');
+    });
     Route::prefix('social')->middleware('permission:social.platform.view')->group(function () {
         Route::get('/dashboard', [AdminSocialController::class, 'dashboard']);
         Route::get('/providers', [AdminSocialController::class, 'providers']);
