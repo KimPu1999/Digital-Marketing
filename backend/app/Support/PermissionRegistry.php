@@ -181,8 +181,15 @@ final class PermissionRegistry
             'advertising.sync.manage' => 'Manage advertising synchronization', 'advertising.metrics.view' => 'View advertising metrics',
             'advertising.optimization.manage' => 'Manage advertising optimization proposals', 'advertising.emergency.manage' => 'Manage advertising emergency controls',
         ];
+        $seoIntelligencePermissions = [
+            'seo.intelligence.view' => 'View SEO intelligence', 'seo.projects.manage' => 'Manage SEO projects',
+            'seo.properties.manage' => 'Manage SEO website properties', 'seo.connections.manage' => 'Manage SEO provider connections',
+            'seo.crawls.manage' => 'Manage authorized SEO crawls', 'seo.content.manage' => 'Manage SEO content briefs',
+            'seo.issues.manage' => 'Manage SEO issues', 'seo.keywords.manage' => 'Manage SEO keyword intelligence',
+            'seo.rankings.view' => 'View SEO rankings', 'seo.reports.export' => 'Export SEO reports',
+        ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $legacy + $definitions;
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $advertisingPermissions + $seoIntelligencePermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */

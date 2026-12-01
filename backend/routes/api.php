@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminAuditLogController;
 use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminAdvertisingController;
+use App\Http\Controllers\Api\AdminSeoIntelligenceController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
 use App\Http\Controllers\Api\AdminCdpController;
@@ -131,6 +132,23 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::prefix('seo-intelligence')->middleware('permission:seo.intelligence.view')->group(function () {
+        Route::get('/dashboard', [AdminSeoIntelligenceController::class, 'dashboard']);
+        Route::get('/projects', [AdminSeoIntelligenceController::class, 'projects']);
+        Route::post('/projects', [AdminSeoIntelligenceController::class, 'storeProject'])->middleware('permission:seo.projects.manage');
+        Route::get('/properties', [AdminSeoIntelligenceController::class, 'properties']);
+        Route::post('/properties', [AdminSeoIntelligenceController::class, 'storeProperty'])->middleware('permission:seo.properties.manage');
+        Route::get('/connections', [AdminSeoIntelligenceController::class, 'connections']);
+        Route::post('/connections', [AdminSeoIntelligenceController::class, 'storeConnection'])->middleware('permission:seo.connections.manage');
+        Route::post('/connections/{connection}/verify', [AdminSeoIntelligenceController::class, 'verifyConnection'])->middleware('permission:seo.connections.manage')->whereNumber('connection');
+        Route::get('/crawls', [AdminSeoIntelligenceController::class, 'crawls']);
+        Route::post('/crawls', [AdminSeoIntelligenceController::class, 'startCrawl'])->middleware('permission:seo.crawls.manage');
+        Route::get('/content-briefs', [AdminSeoIntelligenceController::class, 'briefs']);
+        Route::post('/content-briefs', [AdminSeoIntelligenceController::class, 'storeBrief'])->middleware('permission:seo.content.manage');
+        Route::post('/content-briefs/{brief}/submit', [AdminSeoIntelligenceController::class, 'submitBrief'])->middleware('permission:seo.content.manage')->whereNumber('brief');
+        Route::get('/issues', [AdminSeoIntelligenceController::class, 'issues']);
+        Route::patch('/issues/{issue}', [AdminSeoIntelligenceController::class, 'updateIssue'])->middleware('permission:seo.issues.manage')->whereNumber('issue');
+    });
     Route::prefix('advertising')->middleware('permission:advertising.dashboard.view')->group(function () {
         Route::get('/dashboard', [AdminAdvertisingController::class, 'dashboard']);
         Route::get('/providers', [AdminAdvertisingController::class, 'providers']);
