@@ -35,6 +35,7 @@ class DashboardPhaseSevenTest extends TestCase
         $this->actingAs($user, 'sanctum')->getJson('/api/admin/finance/dashboard?from='.today()->toDateString().'&to='.today()->toDateString())->assertOk()
             ->assertJsonPath('data.kpis.billed_revenue.USD', '1000.00')
             ->assertJsonPath('data.kpis.confirmed_payments.USD', '400.00')
+            ->assertJsonPath('data.kpis.unallocated_payments.USD', '400.00')
             ->assertJsonPath('data.kpis.outstanding_receivables.USD', '500.00')
             ->assertJsonPath('data.kpis.overdue_receivables.USD', '500.00')
             ->assertJsonPath('data.kpis.approved_billable_hours', 2);

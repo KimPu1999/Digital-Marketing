@@ -1,5 +1,5 @@
-# Client Portal Integration
+# Payment Client Portal Integration
 
-Client-visible financial records are exposed only through the client portal authorization boundary. Admin finance routes remain administrator-permissioned. Client users should receive only records scoped to their authorized client/workspace, with sensitive billing settings, internal notes, reviewer metadata, and operational cost data excluded.
+Client payment-proof submission uses the existing /api/client/payment-proofs route and /portal/payment-proofs page. It is scoped to the authenticated user's client membership and eligible invoice. Submitted proofs do not alter invoice payment status or verified cash until an authorized review confirms the payment.
 
-The client portal currently supports finance-oriented navigation such as quotations, contracts, invoices, payments, receipts, subscriptions, refunds, and approvals. Provider synchronization and publication must remain disabled until the official provider is connected and authorized.
+Client payments and receipts remain read-scoped to authorized client IDs through the existing portal controller.

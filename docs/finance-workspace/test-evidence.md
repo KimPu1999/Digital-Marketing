@@ -20,6 +20,14 @@ Command: `php artisan test --filter=FinanceWorkspacePhaseTwoTest`
 
 Result: 3 tests passed, 16 assertions. Coverage includes backend quotation totals and discount rejection, quotation list filters, duplicate order prevention, and idempotent invoice issuance.
 
+## Phase 03 payment verification
+
+Command: php artisan test --filter='DashboardPhaseSevenTest|FinanceWorkspacePhaseThreeTest|PhaseEightFinanceTest|PhaseNineClientPortalTest'
+
+Result: 10 tests passed, 54 assertions. Coverage includes currency-separated unallocated payments, client proof pending state, payment-method policy checks, no verified payment at submission, existing payment allocation, receipt creation, and client isolation.
+
+No live provider, bank transfer, refund, payout, or customer notification was executed.
+
 ## Required next tests
 
 - payment-proof approval/rejection/additional-evidence state transitions;

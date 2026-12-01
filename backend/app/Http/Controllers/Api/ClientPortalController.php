@@ -219,13 +219,18 @@ class ClientPortalController extends Controller
         $data = $request->validate(['invoice_id' => ['required', 'integer', 'exists:finance_invoices,id'], 'payment_method_id' => ['required', 'integer', 'exists:finance_payment_methods,id'], 'amount' => ['required', 'numeric', 'gt:0'], 'currency' => ['required', 'string', 'size:3'], 'transfer_date' => ['required', 'date'], 'transaction_reference' => ['required', 'string', 'max:190'], 'file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'], 'notes' => ['nullable', 'string', 'max:2000']]);
         $clientIds = $this->clientIds($request);
         $invoice = FinanceInvoice::whereIn('client_id', $clientIds)->whereKey($data['invoice_id'])->whereNotIn('status', ['draft', 'void'])->firstOrFail();
+        $paymentMethod = FinancePaymentMethod::query()->whereKey($data['payment_method_id'])->where('is_active', true)->where('is_visible', true)->firstOrFail();
         abort_if(FinancePaymentProof::where('client_id', $invoice->client_id)->where('transaction_reference', $data['transaction_reference'])->exists(), 422, 'This payment reference was already submitted.');
         abort_if(strtoupper($data['currency']) !== strtoupper($invoice->currency), 422, 'Payment currency must match the invoice currency.');
         $outstanding = $this->money->subtract((string) $invoice->total, $this->money->add((string) $invoice->paid_amount, (string) $invoice->credit_amount));
         abort_if($this->money->compare((string) $data['amount'], $outstanding) > 0, 422, 'Payment amount exceeds the invoice balance.');
+        $currency = strtoupper($data['currency']);
+        abort_if($paymentMethod->supported_currencies && ! in_array($currency, $paymentMethod->supported_currencies, true), 422, 'This payment method does not support the invoice currency.');
+        abort_if($paymentMethod->minimum_amount !== null && $this->money->compare((string) $data['amount'], (string) $paymentMethod->minimum_amount) < 0, 422, 'Payment amount is below the method minimum.');
+        abort_if($paymentMethod->maximum_amount !== null && $this->money->compare((string) $data['amount'], (string) $paymentMethod->maximum_amount) > 0, 422, 'Payment amount exceeds the method maximum.');
         $file = $data['file'];
         $path = $file->store('client-payment-proofs', 'local');
-        $proof = FinancePaymentProof::create(['client_id' => $invoice->client_id, 'user_id' => $request->user()->id, 'invoice_id' => $invoice->id, 'payment_method_id' => $data['payment_method_id'], 'amount' => $data['amount'], 'currency' => strtoupper($data['currency']), 'transfer_date' => $data['transfer_date'], 'transaction_reference' => $data['transaction_reference'], 'disk' => 'local', 'file_path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime_type' => $file->getMimeType(), 'file_size' => $file->getSize(), 'status' => 'submitted', 'submitted_at' => now(), 'notes' => $data['notes'] ?? null]);
+        $proof = FinancePaymentProof::create(['client_id' => $invoice->client_id, 'user_id' => $request->user()->id, 'invoice_id' => $invoice->id, 'payment_method_id' => $data['payment_method_id'], 'amount' => $data['amount'], 'currency' => $currency, 'transfer_date' => $data['transfer_date'], 'transaction_reference' => $data['transaction_reference'], 'disk' => 'local', 'file_path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime_type' => $file->getMimeType(), 'file_size' => $file->getSize(), 'status' => 'submitted', 'submitted_at' => now(), 'notes' => $data['notes'] ?? null]);
 
         return response()->json(['data' => $proof], 201);
     }
