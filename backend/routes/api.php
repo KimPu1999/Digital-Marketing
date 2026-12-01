@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\AgencyDashboardController;
 use App\Http\Controllers\Api\EmployeeDashboardController;
 use App\Http\Controllers\Api\MarketingIntelligenceController;
+use App\Http\Controllers\Api\AiExecutiveDashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
@@ -507,6 +508,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     });
     Route::prefix('ai')->group(function () {
         Route::get('/dashboard', [AdminAiController::class, 'dashboard'])->middleware('permission:ai.dashboard.view');
+        Route::get('/executive', [AiExecutiveDashboardController::class, 'overview'])->middleware('permission:ai.dashboard.view');
         Route::get('/providers', [AdminAiController::class, 'providers'])->middleware('permission:ai.providers.manage');
         Route::post('/providers', [AdminAiController::class, 'storeProvider'])->middleware('permission:ai.providers.manage');
         Route::post('/providers/{provider}/verify', [AdminAiController::class, 'verifyProvider'])->middleware('permission:ai.providers.manage')->whereNumber('provider');
