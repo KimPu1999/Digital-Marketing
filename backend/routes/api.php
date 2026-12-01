@@ -462,6 +462,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/discounts', [AdminFinanceController::class, 'storeDiscount'])->middleware('permission:finance.discounts.manage');
         Route::get('/vendors', [AdminFinanceController::class, 'vendors'])->middleware('permission:finance.vendors.manage');
         Route::post('/vendors', [AdminFinanceController::class, 'storeVendor'])->middleware('permission:finance.vendors.manage');
+        Route::put('/vendors/{id}', [AdminFinanceController::class, 'updateVendor'])->middleware('permission:finance.vendors.manage')->whereNumber('id');
+        Route::post('/vendors/{id}/status', [AdminFinanceController::class, 'updateVendorStatus'])->middleware('permission:finance.vendors.manage')->whereNumber('id');
         Route::get('/reports', [AdminFinanceController::class, 'reports'])->middleware('permission:finance.reports.read');
         Route::get('/transactions', [AdminFinanceController::class, 'transactions'])->middleware('permission:finance.transactions.read');
         Route::get('/settings', [AdminFinanceController::class, 'settings'])->middleware('permission:finance.settings.manage');

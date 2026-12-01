@@ -29,6 +29,7 @@ use App\Services\FinanceInvoiceService;
 use App\Services\FinanceCreditNoteService;
 use App\Services\FinanceExpenseService;
 use App\Services\FinanceMoney;
+use App\Services\FinanceSupplierService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -36,7 +37,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService) {}
 
     public function dashboard(Request $request)
     {
@@ -545,14 +546,34 @@ class AdminFinanceController extends Controller
 
     public function vendors(Request $request)
     {
-        return response()->json(['data' => FinanceVendor::latest()->paginate($this->perPage($request))]);
+        $query = FinanceVendor::query()->with('verifier')
+            ->when($request->filled('search'), function ($builder) use ($request): void {
+                $search = trim((string) $request->string('search'));
+                $builder->where(fn ($nested) => $nested->where('name', 'like', "%{$search}%")->orWhere('reference', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+            })
+            ->when($request->filled('status'), fn ($builder) => $builder->where('onboarding_status', $request->string('status')->toString()))
+            ->when(! $request->boolean('include_archived'), fn ($builder) => $builder->whereNull('archived_at'));
+
+        return response()->json(['data' => $query->latest()->paginate($this->perPage($request))]);
     }
 
     public function storeVendor(Request $request)
     {
-        $data = $request->validate(['name' => 'required|string|max:160', 'email' => 'nullable|email', 'phone' => 'nullable|string|max:50', 'billing_address' => 'nullable|string', 'currency' => 'required|string|size:3', 'status' => 'nullable|in:active,archived']);
+        $data = $request->validate(['name' => 'required|string|max:160', 'legal_name' => 'nullable|string|max:180', 'reference' => 'nullable|string|max:40|unique:finance_vendors,reference', 'category' => 'nullable|string|max:80', 'tax_registration' => 'nullable|string|max:120', 'email' => 'nullable|email', 'phone' => 'nullable|string|max:50', 'billing_address' => 'nullable|string', 'currency' => 'required|string|size:3', 'payment_terms_days' => 'nullable|integer|min:0|max:365', 'delivery_terms' => 'nullable|string|max:160', 'capabilities' => 'nullable|array', 'status' => 'nullable|in:active,suspended,archived', 'onboarding_status' => 'nullable|in:draft,pending_verification,approved,suspended,archived']);
 
-        return response()->json(['data' => FinanceVendor::create($data)], 201);
+        return response()->json(['data' => $this->supplierService->create($data)], 201);
+    }
+
+    public function updateVendor(Request $request, int $id)
+    {
+        $data = $request->validate(['name' => 'sometimes|string|max:160', 'legal_name' => 'nullable|string|max:180', 'category' => 'nullable|string|max:80', 'tax_registration' => 'nullable|string|max:120', 'email' => 'nullable|email', 'phone' => 'nullable|string|max:50', 'billing_address' => 'nullable|string', 'currency' => 'sometimes|string|size:3', 'payment_terms_days' => 'nullable|integer|min:0|max:365', 'delivery_terms' => 'nullable|string|max:160', 'capabilities' => 'nullable|array']);
+        return response()->json(['data' => $this->supplierService->update(FinanceVendor::findOrFail($id), $data)]);
+    }
+
+    public function updateVendorStatus(Request $request, int $id)
+    {
+        $data = $request->validate(['onboarding_status' => 'required|in:draft,pending_verification,approved,suspended,archived', 'verification_notes' => 'nullable|string|max:5000']);
+        return response()->json(['data' => $this->supplierService->transition(FinanceVendor::findOrFail($id), $data['onboarding_status'], $request->user(), $data['verification_notes'] ?? null)]);
     }
 
     public function reports(Request $request)

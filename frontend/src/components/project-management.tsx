@@ -34,7 +34,7 @@ function ProjectTable({ projects }: { projects: Project[] }) {
 function DashboardView() {
   const [state, setState] = useState<{ data: Dashboard | null; loading: boolean; error: string | null }>({ data: null, loading: true, error: null });
   const [revision, setRevision] = useState(0);
-  useEffect(() => { let active = true; adminGet<{ data: Dashboard }>("/projects/dashboard").then((response) => active && setState({ data: response.data, loading: false, error: null })).catch((error: Error) => active && setState({ data: null, loading: false, error: error.message })); return () => { active = false; }; }, [revision]);
+  useEffect(() => { let active = true; adminGet<{ data: Dashboard }>("/admin/projects/dashboard").then((response) => active && setState({ data: response.data, loading: false, error: null })).catch((error: Error) => active && setState({ data: null, loading: false, error: error.message })); return () => { active = false; }; }, [revision]);
   if (state.loading) return <LoadingSkeleton rows={5} />;
   if (state.error) return <ErrorState message={state.error} onRetry={() => setRevision((value) => value + 1)} />;
   const data = state.data!;
@@ -49,7 +49,7 @@ function ProjectListView({ view }: { view: string }) {
   const [report, setReport] = useState<{ projects_by_status: { status: string; total: number }[]; tasks_by_status: { status: string; total: number }[]; approved_hours: number; overdue_tasks: number } | null>(null);
   const [state, setState] = useState({ loading: true, error: "" });
   const [revision, setRevision] = useState(0);
-  const path = view === "templates" ? "/projects/templates" : view === "reports" ? "/project-reports" : "/projects?per_page=50";
+  const path = view === "templates" ? "/admin/projects/templates" : view === "reports" ? "/admin/project-reports" : "/admin/projects?per_page=50";
   useEffect(() => { let active = true; const request = view === "templates" ? adminGet<ApiList<typeof templates[number]>>(path) : view === "reports" ? adminGet<{ data: typeof report }>(path) : adminGet<ApiList<Project>>(path + (search ? `&search=${encodeURIComponent(search)}` : "")); request.then((response) => { if (!active) return; if (view === "templates") setTemplates(listData(response as ApiList<typeof templates[number]>)); else if (view === "reports") setReport((response as { data: typeof report }).data); else setProjects(listData(response as ApiList<Project>)); setState({ loading: false, error: "" }); }).catch((error: Error) => active && setState({ loading: false, error: error.message })); return () => { active = false; }; }, [path, revision, search, view]);
   if (state.loading) return <LoadingSkeleton rows={6} />;
   if (state.error) return <ErrorState message={state.error} onRetry={() => setRevision((value) => value + 1)} />;
@@ -73,9 +73,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const [state, setState] = useState({ loading: true, error: "" });
   const [title, setTitle] = useState("");
   const [revision, setRevision] = useState(0);
-  useEffect(() => { let active = true; const endpoint = tab === "overview" ? `/projects/${id}` : tab === "timeline" ? `/projects/${id}/timeline` : `/projects/${id}/${tab}`; adminGet<{ data: DetailProject | ApiList<unknown> }>(endpoint).then((response) => { if (!active) return; if (tab === "overview") setProject(response.data as DetailProject); else setItems(listData(response.data as ApiList<unknown>)); setState({ loading: false, error: "" }); }).catch((error: Error) => active && setState({ loading: false, error: error.message })); return () => { active = false; }; }, [id, tab, revision]);
-  async function createTask() { if (!title.trim()) return; await adminMutate(`/projects/${id}/tasks`, "POST", { title, status: "backlog" }); setTitle(""); setRevision((value) => value + 1); }
-  async function startTimer() { await adminMutate("/time-tracking/start", "POST", { project_id: Number(id) }); setRevision((value) => value + 1); }
+  useEffect(() => { let active = true; const endpoint = tab === "overview" ? `/admin/projects/${id}` : tab === "timeline" ? `/admin/projects/${id}/timeline` : `/admin/projects/${id}/${tab}`; adminGet<{ data: DetailProject | ApiList<unknown> }>(endpoint).then((response) => { if (!active) return; if (tab === "overview") setProject(response.data as DetailProject); else setItems(listData(response.data as ApiList<unknown>)); setState({ loading: false, error: "" }); }).catch((error: Error) => active && setState({ loading: false, error: error.message })); return () => { active = false; }; }, [id, tab, revision]);
+  async function createTask() { if (!title.trim()) return; await adminMutate(`/admin/projects/${id}/tasks`, "POST", { title, status: "backlog" }); setTitle(""); setRevision((value) => value + 1); }
+  async function startTimer() { await adminMutate("/admin/time-tracking/start", "POST", { project_id: Number(id) }); setRevision((value) => value + 1); }
   if (state.loading && !project) return <LoadingSkeleton rows={6} />;
   if (state.error && !project) return <ErrorState message={state.error} onRetry={() => setRevision((value) => value + 1)} />;
   if (!project) return <EmptyState title="Project not found" />;
