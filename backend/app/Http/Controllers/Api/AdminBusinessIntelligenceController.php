@@ -8,6 +8,7 @@ use App\Models\AnalyticsSource;
 use App\Models\AuditLog;
 use App\Models\BiDashboard;
 use App\Models\BiDashboardWidget;
+use App\Models\BiDashboardVersion;
 use App\Models\BiReportDefinition;
 use App\Models\BiReportRun;
 use App\Models\KpiDefinition;
@@ -66,13 +67,13 @@ class AdminBusinessIntelligenceController extends Controller
 
     public function storeDashboard(Request $request)
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:2000'], 'visibility' => ['required', 'in:private,shared'], 'is_default' => ['sometimes', 'boolean'], 'template_id' => ['nullable', 'integer']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:2000'], 'visibility' => ['required', 'in:private,shared'], 'is_default' => ['sometimes', 'boolean'], 'template_id' => ['nullable', 'string', 'max:80'], 'category' => ['nullable', 'string', 'max:80'], 'workspace' => ['nullable', 'string', 'max:120'], 'tags' => ['nullable', 'array', 'max:20'], 'tags.*' => ['string', 'max:40']]);
         $dashboard = DB::transaction(function () use ($request, $data): BiDashboard {
             if (($data['is_default'] ?? false) === true) {
                 BiDashboard::where('owner_id', $request->user()->id)->update(['is_default' => false]);
             }
 
-            return BiDashboard::create($data + ['owner_id' => $request->user()->id]);
+            return BiDashboard::create($data + ['owner_id' => $request->user()->id, 'status' => 'draft', 'version' => 1]);
         });
         $this->audit($request, 'analytics.dashboard.created', $dashboard);
 
@@ -87,13 +88,57 @@ class AdminBusinessIntelligenceController extends Controller
     public function updateDashboard(Request $request, int $id)
     {
         $dashboard = $this->dashboardForUser($request, $id, true);
-        $data = $request->validate(['name' => ['sometimes', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:2000'], 'visibility' => ['sometimes', 'in:private,shared'], 'is_default' => ['sometimes', 'boolean'], 'archived_at' => ['nullable', 'date']]);
+        $data = $request->validate(['name' => ['sometimes', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:2000'], 'visibility' => ['sometimes', 'in:private,shared'], 'is_default' => ['sometimes', 'boolean'], 'is_favorite' => ['sometimes', 'boolean'], 'category' => ['nullable', 'string', 'max:80'], 'workspace' => ['nullable', 'string', 'max:120'], 'tags' => ['nullable', 'array', 'max:20'], 'tags.*' => ['string', 'max:40'], 'archived_at' => ['nullable', 'date']]);
         if (($data['is_default'] ?? false) === true) {
             BiDashboard::where('owner_id', $request->user()->id)->where('id', '!=', $dashboard->id)->update(['is_default' => false]);
         }
         $dashboard->update($data);
         $this->audit($request, 'analytics.dashboard.updated', $dashboard);
 
+        return response()->json(['data' => $dashboard->fresh('widgets')]);
+    }
+
+    public function duplicateDashboard(Request $request, int $id)
+    {
+        $source = $this->dashboardForUser($request, $id);
+        $copy = DB::transaction(function () use ($request, $source): BiDashboard {
+            $copy = $source->replicate(['is_default', 'is_favorite', 'status', 'published_at', 'version']);
+            $copy->name = $source->name.' copy'; $copy->owner_id = $request->user()->id; $copy->visibility = 'private'; $copy->status = 'draft'; $copy->version = 1; $copy->save();
+            foreach ($source->widgets as $widget) $copy->widgets()->create($widget->only(['widget_type', 'title', 'metric_key', 'dimension', 'filters', 'layout', 'sort_order']));
+            return $copy;
+        });
+        $this->audit($request, 'analytics.dashboard.duplicated', $copy, ['source_id' => $source->id]);
+        return response()->json(['data' => $copy->load('widgets')], 201);
+    }
+
+    public function updateLayout(Request $request, int $id)
+    {
+        $dashboard = $this->dashboardForUser($request, $id, true);
+        $data = $request->validate(['version' => ['nullable', 'integer', 'min:1'], 'widgets' => ['required', 'array', 'max:100'], 'widgets.*.id' => ['required', 'integer'], 'widgets.*.layout' => ['required', 'array'], 'widgets.*.layout.x' => ['required', 'integer', 'min:0', 'max:11'], 'widgets.*.layout.y' => ['required', 'integer', 'min:0', 'max:999'], 'widgets.*.layout.w' => ['required', 'integer', 'min:1', 'max:12'], 'widgets.*.layout.h' => ['required', 'integer', 'min:1', 'max:30']]);
+        abort_if(isset($data['version']) && $data['version'] !== $dashboard->version, 409, 'This dashboard changed since it was opened. Reload before saving layout changes.');
+        $widgets = $dashboard->widgets()->get()->keyBy('id');
+        foreach ($data['widgets'] as $item) { abort_unless(isset($widgets[$item['id']]), 422, 'The layout contains an invalid widget.'); $layout = $item['layout']; abort_if($layout['x'] + $layout['w'] > 12, 422, 'A widget exceeds the desktop grid.'); $widgets[$item['id']]->update(['layout' => $layout]); }
+        $dashboard->increment('version');
+        return response()->json(['data' => $dashboard->fresh('widgets')]);
+    }
+
+    public function publishDashboard(Request $request, int $id)
+    {
+        $dashboard = $this->dashboardForUser($request, $id, true);
+        abort_if($dashboard->widgets()->count() === 0, 422, 'Add at least one widget before publishing this dashboard.');
+        $dashboard->update(['status' => 'published', 'published_at' => now()]);
+        BiDashboardVersion::create(['dashboard_id' => $dashboard->id, 'version' => $dashboard->version, 'status' => 'published', 'configuration' => ['widgets' => $dashboard->widgets()->get()->toArray()], 'created_by' => $request->user()->id, 'published_at' => now()]);
+        $this->audit($request, 'analytics.dashboard.published', $dashboard);
+        return response()->json(['data' => $dashboard->fresh('widgets')]);
+    }
+
+    public function versions(Request $request, int $id)
+    { return response()->json(['data' => BiDashboardVersion::where('dashboard_id', $this->dashboardForUser($request, $id)->id)->latest('version')->paginate($this->perPage($request))]); }
+
+    public function restoreDashboard(Request $request, int $id)
+    {
+        $dashboard = BiDashboard::whereKey($id)->where('owner_id', $request->user()->id)->firstOrFail();
+        $dashboard->update(['archived_at' => null, 'status' => $dashboard->status ?: 'draft']);
         return response()->json(['data' => $dashboard->fresh('widgets')]);
     }
 

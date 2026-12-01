@@ -455,6 +455,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/kpis/targets', [AdminBusinessIntelligenceController::class, 'storeTarget'])->middleware('permission:analytics.kpis.manage');
         Route::get('/dashboards', [AdminBusinessIntelligenceController::class, 'dashboards'])->middleware('permission:analytics.dashboards.create');
         Route::post('/dashboards', [AdminBusinessIntelligenceController::class, 'storeDashboard'])->middleware('permission:analytics.dashboards.create');
+        Route::post('/dashboards/{id}/duplicate', [AdminBusinessIntelligenceController::class, 'duplicateDashboard'])->whereNumber('id')->middleware('permission:analytics.dashboards.create');
+        Route::patch('/dashboards/{id}/layout', [AdminBusinessIntelligenceController::class, 'updateLayout'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
+        Route::post('/dashboards/{id}/publish', [AdminBusinessIntelligenceController::class, 'publishDashboard'])->whereNumber('id')->middleware('permission:analytics.reports.publish');
+        Route::get('/dashboards/{id}/versions', [AdminBusinessIntelligenceController::class, 'versions'])->whereNumber('id')->middleware('permission:analytics.dashboards.create');
+        Route::post('/dashboards/{id}/restore', [AdminBusinessIntelligenceController::class, 'restoreDashboard'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
         Route::get('/dashboards/{id}', [AdminBusinessIntelligenceController::class, 'showDashboard'])->whereNumber('id')->middleware('permission:analytics.dashboards.create');
         Route::patch('/dashboards/{id}', [AdminBusinessIntelligenceController::class, 'updateDashboard'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');
         Route::post('/dashboards/{id}/widgets', [AdminBusinessIntelligenceController::class, 'storeWidget'])->whereNumber('id')->middleware('permission:analytics.dashboards.manage');

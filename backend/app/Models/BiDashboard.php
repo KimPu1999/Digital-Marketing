@@ -11,7 +11,7 @@ class BiDashboard extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['is_default' => 'boolean', 'archived_at' => 'datetime'];
+    protected $casts = ['is_default' => 'boolean', 'is_favorite' => 'boolean', 'tags' => 'array', 'archived_at' => 'datetime', 'published_at' => 'datetime'];
 
     public function widgets(): HasMany
     {
