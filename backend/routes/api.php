@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\AdminQaController;
 use App\Http\Controllers\Api\AdminProjectController;
 use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSecurityGovernanceController;
+use App\Http\Controllers\Api\AdminOperationsController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
@@ -34,6 +35,8 @@ Route::get('/health', static fn () => response()->json([
     'status' => 'ok',
     'service' => 'northstar-digital-api',
 ]));
+Route::get('/health/live', static fn () => response()->json(['status' => 'ok']));
+Route::get('/health/ready', [AdminOperationsController::class, 'health']);
 
 Route::post('/performance/web-vitals', [AdminPerformanceController::class, 'recordWebVitals'])->middleware('throttle:performance-web-vitals');
 
@@ -490,6 +493,20 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
             Route::post('/recovery-plans', [AdminSecurityGovernanceController::class, 'storeRecoveryPlan'])->middleware('permission:security.dr.manage');
             Route::post('/recovery-plans/{plan}/drills', [AdminSecurityGovernanceController::class, 'storeRecoveryDrill'])->middleware('permission:security.dr.manage');
         });
+    });
+    Route::prefix('system')->middleware('permission:system.view')->group(function () {
+        Route::get('/overview', [AdminOperationsController::class, 'overview']);
+        Route::get('/health', [AdminOperationsController::class, 'health'])->middleware('permission:system.health.view');
+        Route::get('/feature-flags', [AdminOperationsController::class, 'flags'])->middleware('permission:feature-flags.manage');
+        Route::put('/feature-flags/{key}', [AdminOperationsController::class, 'upsertFlag'])->middleware('permission:feature-flags.manage');
+        Route::get('/maintenance', [AdminOperationsController::class, 'maintenance'])->middleware('permission:system.maintenance.manage');
+        Route::post('/maintenance', [AdminOperationsController::class, 'storeMaintenance'])->middleware('permission:system.maintenance.manage');
+        Route::get('/releases', [AdminOperationsController::class, 'releases'])->middleware('permission:releases.view');
+    });
+    Route::prefix('launch')->middleware('permission:launch.readiness.view')->group(function () {
+        Route::get('/readiness', [AdminOperationsController::class, 'readiness']);
+        Route::put('/readiness/{key}', [AdminOperationsController::class, 'upsertReadiness'])->middleware('permission:launch.readiness.manage');
+        Route::post('/approvals', [AdminOperationsController::class, 'approveLaunch'])->middleware('permission:launch.approve');
     });
     Route::get('/content/{resource}', [AdminContentController::class, 'index']);
     Route::post('/content/{resource}', [AdminContentController::class, 'store']);

@@ -1,0 +1,50 @@
+name: northstar-digital
+services:
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    restart: unless-stopped
+    networks: [private]
+    volumes:
+      - backend-storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan about >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost/api}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost}
+    restart: unless-stopped
+    networks: [private]
+  worker:
+    build: ./backend
+    env_file: ./backend/.env
+    command: php artisan queue:work --sleep=3 --tries=3 --timeout=120 --memory=256
+    restart: unless-stopped
+    networks: [private]
+    depends_on: { backend: { condition: service_healthy } }
+  scheduler:
+    build: ./backend
+    env_file: ./backend/.env
+    command: sh -c 'while true; do php artisan schedule:run; sleep 60; done'
+    restart: unless-stopped
+    networks: [private]
+    depends_on: { backend: { condition: service_healthy } }
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-8080}:80"]
+    networks: [private]
+    volumes:
+      - ./deploy/nginx/northstar.conf:/etc/nginx/conf.d/default.conf:ro
+      - backend-storage:/var/www/html/backend/storage:ro
+    depends_on: { frontend: { condition: service_started }, backend: { condition: service_healthy } }
+networks:
+  private:
+    internal: true
+volumes:
+  backend-storage:
