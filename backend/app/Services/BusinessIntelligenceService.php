@@ -30,6 +30,9 @@ class BusinessIntelligenceService
             'active_subscriptions' => $this->definition('Active subscriptions', 'finance_subscriptions', 'count', 'count', null, 'finance.subscriptions.read'),
             'monthly_recurring_revenue' => $this->definition('Monthly recurring revenue', 'finance_subscriptions', 'sum', 'currency', null, 'finance.subscriptions.read'),
             'open_support_tickets' => $this->definition('Open support tickets', 'support_tickets', 'count', 'count', null, 'support.read'),
+            'analytics_events' => $this->definition('Tracked analytics events', 'analytics_events', 'count', 'count', 'occurred_at', 'analytics.events.view'),
+            'sessions' => $this->definition('Analytics sessions', 'analytics_sessions', 'count', 'count', 'started_at', 'analytics.view'),
+            'conversion_events' => $this->definition('Conversion events', 'conversion_events', 'count', 'count', 'occurred_at', 'analytics.conversions.manage'),
         ];
 
         $registry = [];
@@ -190,6 +193,11 @@ class BusinessIntelligenceService
         $metrics['monthly_recurring_revenue'] = $mrr ?: null;
 
         $metrics['open_support_tickets'] = DB::table('support_tickets')->whereIn('status', ['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support'])->when($clientId, fn ($q) => $q->where('client_id', $clientId))->count();
+
+        $eventQuery = DB::table('analytics_events')->whereBetween('occurred_at', [$from, $to])->when($clientId, fn ($q) => $q->where('client_id', $clientId));
+        $metrics['analytics_events'] = (clone $eventQuery)->count();
+        $metrics['sessions'] = DB::table('analytics_sessions')->whereBetween('started_at', [$from, $to])->when($clientId, fn ($q) => $q->where('client_id', $clientId))->count();
+        $metrics['conversion_events'] = DB::table('conversion_events')->whereBetween('occurred_at', [$from, $to])->when($clientId, fn ($q) => $q->where('client_id', $clientId))->count();
 
         return $metrics;
     }

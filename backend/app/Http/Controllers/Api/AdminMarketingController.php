@@ -447,10 +447,10 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     public function storeUtmLink(Request $request)
     {
         $this->permission($request, 'marketing.utm.manage');
-        $data = $request->validate(['campaign_id' => ['nullable', 'integer', 'exists:marketing_campaigns,id'], 'name' => ['required', 'string', 'max:160'], 'destination_url' => ['required', 'url:http,https'], 'source' => ['required', 'string', 'max:120'], 'medium' => ['required', 'string', 'max:120'], 'campaign' => ['required', 'string', 'max:160'], 'term' => ['nullable', 'string', 'max:160'], 'content' => ['nullable', 'string', 'max:160']]);
+        $data = $request->validate(['campaign_id' => ['nullable', 'integer', 'exists:marketing_campaigns,id'], 'name' => ['required', 'string', 'max:160'], 'destination_url' => ['required', 'url:http,https'], 'source' => ['required', 'string', 'max:120'], 'medium' => ['required', 'string', 'max:120'], 'campaign' => ['required', 'string', 'max:160'], 'utm_id' => ['nullable', 'string', 'max:160'], 'term' => ['nullable', 'string', 'max:160'], 'content' => ['nullable', 'string', 'max:160']]);
         $data['short_code'] = Str::lower(Str::random(10));
         $link = UtmLink::create($data);
-        $query = http_build_query(array_filter(['utm_source' => $link->source, 'utm_medium' => $link->medium, 'utm_campaign' => $link->campaign, 'utm_term' => $link->term, 'utm_content' => $link->content]));
+        $query = http_build_query(array_filter(['utm_source' => $link->source, 'utm_medium' => $link->medium, 'utm_campaign' => $link->campaign, 'utm_id' => $link->utm_id, 'utm_term' => $link->term, 'utm_content' => $link->content]));
 
         return response()->json(['data' => $link, 'tracked_url' => $link->destination_url.(str_contains($link->destination_url, '?') ? '&' : '?').$query], 201);
     }

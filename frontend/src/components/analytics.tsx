@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 const configuredMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const measurementId = configuredMeasurementId && /^G-[A-Z0-9]+$/i.test(configuredMeasurementId) ? configuredMeasurementId : undefined;
+const firstPartyTrackingId = process.env.NEXT_PUBLIC_ANALYTICS_TRACKING_ID;
 const consentKey = "northstar.analytics.consent";
 const sentEvents = new Set<string>();
 const consentChangeEvent = "northstar-consent-change";
@@ -31,6 +32,15 @@ declare global {
 
 export type AnalyticsEvent = "page_view" | "cta_click" | "contact_form_submitted" | "quote_request_submitted" | "service_inquiry";
 
+export async function trackFirstPartyEvent(name: string, properties: Record<string, unknown> = {}): Promise<void> {
+  if (typeof window === "undefined" || window.localStorage.getItem(consentKey) !== "accepted" || !firstPartyTrackingId) return;
+  const visitorKey = "northstar.analytics.visitor"; const sessionKey = "northstar.analytics.session";
+  const visitorId = window.localStorage.getItem(visitorKey) || crypto.randomUUID(); const sessionId = window.sessionStorage.getItem(sessionKey) || crypto.randomUUID();
+  window.localStorage.setItem(visitorKey, visitorId); window.sessionStorage.setItem(sessionKey, sessionId);
+  const params = new URLSearchParams(window.location.search); const utm = Object.fromEntries(["source", "medium", "campaign", "content", "term", "id"].map((key) => [key, params.get(`utm_${key}`)]).filter(([, value]) => value));
+  try { await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api"}/analytics/events`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ tracking_id: firstPartyTrackingId, event_id: `${name}:${Date.now()}:${Math.random().toString(36).slice(2)}`, event_name: name, visitor_id: visitorId, session_id: sessionId, occurred_at: new Date().toISOString(), page_url: window.location.href, referrer: document.referrer || undefined, utm, consent_status: "accepted", properties }) }); } catch { /* Tracking must never block the product experience. */ }
+}
+
 export function trackEvent(name: AnalyticsEvent, parameters: Record<string, string> = {}): void {
   if (!measurementId || typeof window === "undefined" || window.localStorage.getItem(consentKey) !== "accepted") return;
   const eventId = parameters.event_id;
@@ -49,6 +59,7 @@ export function Analytics() {
     const query = typeof window === "undefined" ? "" : window.location.search;
     const page = pathname + query;
     trackEvent("page_view", { event_id: "page-view:" + page, destination: page, placement: "page_view" });
+    void trackFirstPartyEvent("page_view", { pathname });
   }, [consent, pathname]);
 
   if (!measurementId || consent === "declined") return null;

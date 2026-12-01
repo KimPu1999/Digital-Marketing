@@ -13,6 +13,9 @@ use App\Models\BiReportRun;
 use App\Models\KpiDefinition;
 use App\Models\KpiTarget;
 use App\Services\BusinessIntelligenceService;
+use App\Models\AttributionModel;
+use App\Models\ConversionEvent;
+use App\Services\Analytics\AttributionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -222,6 +225,34 @@ class AdminBusinessIntelligenceController extends Controller
     public function quality(Request $request)
     {
         return response()->json(['data' => ['issues' => AnalyticsQualityIssue::latest('detected_at')->paginate($this->perPage($request)), 'open_count' => AnalyticsQualityIssue::where('status', 'open')->count(), 'checks' => ['internal_records' => 'available', 'external_integrations' => DB::table('marketing_integrations')->where('status', 'connected')->count()]]]);
+    }
+
+    public function createTrackingKey(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'client_id' => ['nullable', 'integer', 'exists:clients,id'], 'authorized_domains' => ['nullable', 'array', 'max:20'], 'authorized_domains.*' => ['string', 'max:255']]);
+        $source = AnalyticsSource::create(['key' => 'website-'.str()->lower(str()->random(10)), 'name' => $data['name'], 'source_type' => 'website', 'status' => 'active', 'client_id' => $data['client_id'] ?? null, 'public_tracking_id' => 'trk_'.str()->lower(str()->random(24)), 'authorized_domains' => $data['authorized_domains'] ?? null]);
+        $this->audit($request, 'analytics.tracking_key.created', $source);
+        return response()->json(['data' => $source], 201);
+    }
+
+    public function attributionModels(Request $request)
+    {
+        $query = AttributionModel::where('is_active', true)->when($request->filled('client_id'), fn ($q) => $q->where(function ($inner) use ($request) { $inner->whereNull('client_id')->orWhere('client_id', $request->integer('client_id')); }));
+        return response()->json(['data' => $query->latest()->paginate($this->perPage($request))]);
+    }
+
+    public function storeAttributionModel(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'model_type' => ['required', 'in:first_touch,last_touch,last_non_direct,linear,position_based,time_decay'], 'client_id' => ['nullable', 'integer', 'exists:clients,id'], 'configuration' => ['nullable', 'array']]);
+        if ($data['model_type'] === 'position_based') { $first = (float) ($data['configuration']['first_weight'] ?? .4); $last = (float) ($data['configuration']['last_weight'] ?? .4); abort_if($first < 0 || $last < 0 || $first + $last > 1, 422, 'Position weights must total no more than 100%.'); }
+        return response()->json(['data' => AttributionModel::create($data + ['created_by' => $request->user()->id])], 201);
+    }
+
+    public function calculateAttribution(Request $request, AttributionService $attribution)
+    {
+        $data = $request->validate(['conversion_event_id' => ['required', 'integer', 'exists:conversion_events,id'], 'attribution_model_id' => ['required', 'integer', 'exists:attribution_models,id']]);
+        $conversion = ConversionEvent::findOrFail($data['conversion_event_id']); $model = AttributionModel::findOrFail($data['attribution_model_id']);
+        return response()->json(['data' => $attribution->calculate($conversion, $model)]);
     }
 
     public function templates()

@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\PublicContentController;
@@ -56,6 +57,7 @@ Route::prefix('content')->group(function () {
 Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:public-leads');
 Route::post('/quote-requests', [QuoteRequestController::class, 'store'])->middleware('throttle:public-quotes');
 Route::post('/marketing/webhooks/{provider}', [AdminMarketingController::class, 'webhook'])->middleware('throttle:public-leads');
+Route::post('/analytics/events', [AnalyticsTrackingController::class, 'store'])->middleware('throttle:public-leads');
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:admin-login');
@@ -338,6 +340,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/reports/{id}/export', [AdminBusinessIntelligenceController::class, 'exportReport'])->whereNumber('id')->middleware('permission:analytics.reports.export');
         Route::get('/report-templates', [AdminBusinessIntelligenceController::class, 'templates'])->middleware('permission:analytics.reports.create');
         Route::get('/sources', [AdminBusinessIntelligenceController::class, 'sources'])->middleware('permission:analytics.sources.manage');
+        Route::post('/tracking-keys', [AdminBusinessIntelligenceController::class, 'createTrackingKey'])->middleware('permission:analytics.events.manage');
+        Route::get('/attribution-models', [AdminBusinessIntelligenceController::class, 'attributionModels'])->middleware('permission:analytics.attribution.view');
+        Route::post('/attribution-models', [AdminBusinessIntelligenceController::class, 'storeAttributionModel'])->middleware('permission:analytics.attribution.manage');
+        Route::post('/attribution/calculate', [AdminBusinessIntelligenceController::class, 'calculateAttribution'])->middleware('permission:analytics.attribution.manage');
         Route::get('/data-quality', [AdminBusinessIntelligenceController::class, 'quality'])->middleware('permission:analytics.data_quality.view');
         Route::get('/{section}', [AdminBusinessIntelligenceController::class, 'section'])->where('section', 'business|website|customers|leads|sales|funnels|projects|tasks|team|marketing|seo|social-media|advertising|email|finance|subscriptions|support');
     });
