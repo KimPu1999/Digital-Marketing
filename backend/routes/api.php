@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminAuditLogController;
 use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminBusinessIntelligenceController;
 use App\Http\Controllers\Api\AdminContentController;
+use App\Http\Controllers\Api\AdminCdpController;
 use App\Http\Controllers\Api\AdminCrmController;
 use App\Http\Controllers\Api\AdminCrmOperationsController;
 use App\Http\Controllers\Api\AdminDashboardController;
@@ -423,6 +424,17 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/agent-runs/{run}/decision', [AdminAiController::class, 'decideAgentRun'])->middleware('permission:ai.approvals.review')->whereNumber('run');
         Route::post('/agent-runs/{run}/execute', [AdminAiController::class, 'executeAgentRun'])->middleware('permission:ai.agents.execute')->whereNumber('run');
         Route::get('/agent-runs/{run}/events', [AdminAiController::class, 'agentEvents'])->middleware('permission:ai.audit_logs.view')->whereNumber('run');
+    });
+    Route::prefix('cdp')->group(function () {
+        Route::get('/dashboard', [AdminCdpController::class, 'dashboard'])->middleware('permission:cdp.dashboard.view');
+        Route::get('/sources', [AdminCdpController::class, 'sources'])->middleware('permission:cdp.sources.view');
+        Route::post('/sources', [AdminCdpController::class, 'storeSource'])->middleware('permission:cdp.sources.manage');
+        Route::patch('/sources/{source}', [AdminCdpController::class, 'updateSource'])->middleware('permission:cdp.sources.manage')->whereNumber('source');
+        Route::get('/profiles', [AdminCdpController::class, 'profiles'])->middleware('permission:cdp.profiles.view');
+        Route::get('/profiles/{profile}', [AdminCdpController::class, 'profile'])->middleware('permission:cdp.profiles.view')->whereNumber('profile');
+        Route::post('/events', [AdminCdpController::class, 'ingest'])->middleware(['permission:cdp.events.ingest', 'throttle:admin-login']);
+        Route::post('/profiles/{profile}/consent', [AdminCdpController::class, 'consent'])->middleware('permission:cdp.consent.manage')->whereNumber('profile');
+        Route::post('/profiles/{profile}/messages', [AdminCdpController::class, 'message'])->middleware('permission:omnichannel.messages.create')->whereNumber('profile');
     });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);

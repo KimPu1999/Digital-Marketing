@@ -168,7 +168,11 @@ final class PermissionRegistry
             'ai.settings.manage' => 'Manage AI settings',
         ];
 
-        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $legacy + $definitions;
+        $cdpPermissions = [
+            'cdp.dashboard.view' => 'View CDP dashboard', 'cdp.sources.view' => 'View customer data sources', 'cdp.sources.manage' => 'Manage customer data sources', 'cdp.profiles.view' => 'View unified customer profiles', 'cdp.events.ingest' => 'Ingest customer events', 'cdp.consent.manage' => 'Manage customer consent', 'omnichannel.messages.create' => 'Create consent-checked omnichannel drafts', 'omnichannel.messages.view' => 'View omnichannel messages', 'cdp.segments.manage' => 'Manage CDP segments', 'cdp.journeys.manage' => 'Manage customer journeys',
+        ];
+
+        return $financePermissions + $analyticsPermissions + $securityPermissions + $performancePermissions + $qaPermissions + $aiPermissions + $cdpPermissions + $legacy + $definitions;
     }
 
     /** @return array<string, array{name: string, permissions: array<int, string>}> */
