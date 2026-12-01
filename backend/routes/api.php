@@ -443,6 +443,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/subscriptions', [AdminFinanceController::class, 'storeSubscription'])->middleware('permission:finance.subscriptions.manage');
         Route::get('/refunds', [AdminFinanceController::class, 'refunds'])->middleware('permission:finance.refunds.read');
         Route::post('/refunds', [AdminFinanceController::class, 'requestRefund'])->middleware('permission:finance.refunds.request');
+        Route::get('/credit-notes', [AdminFinanceController::class, 'creditNotes'])->middleware('permission:finance.credit_notes.read');
+        Route::post('/credit-notes', [AdminFinanceController::class, 'storeCreditNote'])->middleware('permission:finance.credit_notes.create');
+        Route::post('/credit-notes/{id}/submit', [AdminFinanceController::class, 'submitCreditNote'])->middleware('permission:finance.credit_notes.create')->whereNumber('id');
+        Route::post('/credit-notes/{id}/approve', [AdminFinanceController::class, 'approveCreditNote'])->middleware('permission:finance.credit_notes.approve')->whereNumber('id');
+        Route::post('/credit-notes/{id}/issue', [AdminFinanceController::class, 'issueCreditNote'])->middleware('permission:finance.credit_notes.issue')->whereNumber('id');
         Route::get('/expenses', [AdminFinanceController::class, 'expenses'])->middleware('permission:finance.expenses.read');
         Route::post('/expenses', [AdminFinanceController::class, 'storeExpense'])->middleware('permission:finance.expenses.create');
         Route::post('/expenses/{id}/approve', [AdminFinanceController::class, 'approveExpense'])->middleware('permission:finance.expenses.approve')->whereNumber('id');

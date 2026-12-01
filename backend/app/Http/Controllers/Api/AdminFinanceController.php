@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CrmQuotation;
 use App\Models\FinanceBillingSetting;
 use App\Models\FinanceContract;
+use App\Models\FinanceCreditNote;
 use App\Models\FinanceCurrency;
 use App\Models\FinanceDiscount;
 use App\Models\FinanceExpense;
@@ -24,6 +25,7 @@ use App\Models\FinanceVendor;
 use App\Models\Package;
 use App\Models\Service;
 use App\Services\FinanceInvoiceService;
+use App\Services\FinanceCreditNoteService;
 use App\Services\FinanceMoney;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +34,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceMoney $money) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceMoney $money) {}
 
     public function dashboard(Request $request)
     {
@@ -420,6 +422,35 @@ class AdminFinanceController extends Controller
     public function refunds(Request $request)
     {
         return response()->json(['data' => FinanceRefund::latest()->paginate($this->perPage($request))]);
+    }
+
+    public function creditNotes(Request $request)
+    {
+        $query = FinanceCreditNote::query()->with(['invoice', 'items'])->latest();
+        $query->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
+        $query->when($request->filled('invoice_id'), fn ($q) => $q->where('invoice_id', $request->integer('invoice_id')));
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
+    }
+
+    public function storeCreditNote(Request $request)
+    {
+        $data = $request->validate(['invoice_id' => 'required|exists:finance_invoices,id', 'amount' => 'required|numeric|gt:0', 'currency' => 'required|string|size:3', 'reason' => 'required|string|max:255', 'items' => 'nullable|array', 'items.*.invoice_item_id' => 'required|exists:finance_invoice_items,id', 'items.*.quantity' => 'nullable|numeric|gt:0', 'items.*.total' => 'required|numeric|gt:0']);
+        return response()->json(['data' => $this->creditNoteService->createDraft(FinanceInvoice::findOrFail($data['invoice_id']), $data, $request->user())], 201);
+    }
+
+    public function submitCreditNote(int $id)
+    {
+        return response()->json(['data' => $this->creditNoteService->submit(FinanceCreditNote::findOrFail($id))]);
+    }
+
+    public function approveCreditNote(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->creditNoteService->approve(FinanceCreditNote::findOrFail($id), $request->user())]);
+    }
+
+    public function issueCreditNote(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->creditNoteService->issue(FinanceCreditNote::findOrFail($id), $request->user())]);
     }
 
     public function requestRefund(Request $request)
