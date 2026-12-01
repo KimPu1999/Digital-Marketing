@@ -2,27 +2,27 @@
 
 ## Verified in this iteration
 
-Command: \`php artisan test --filter=DashboardPhaseSevenTest\`
+Command: `php artisan test --filter=DashboardPhaseSevenTest`
 
 Result: 3 tests passed, 11 assertions.
 
-Coverage includes precision-safe dashboard KPIs/aging and a regression test proving pricing returns services using the actual \`services.title\` schema column.
+Coverage includes precision-safe dashboard KPIs/aging and a regression test proving pricing returns services using the actual `services.title` schema column.
 
 The third test verifies that an older open invoice remains in the selected report's receivables aging.
 
 Existing Phase Eight coverage verifies server-side invoice totals, payment idempotency, payment confirmation, allocation, paid invoice state, and receipt creation.
 
-Frontend verification: \`npm run lint\`, \`npx tsc --noEmit\`, \`npm run build\`, and \`git diff --check\` passed. No controlled performance measurement or browser E2E result is claimed.
+Frontend verification: `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. No controlled performance measurement or browser E2E result is claimed.
 
 ## Phase 02 commercial verification
 
-Command: \`php artisan test --filter=FinanceWorkspacePhaseTwoTest\`
+Command: `php artisan test --filter=FinanceWorkspacePhaseTwoTest`
 
 Result: 3 tests passed, 16 assertions. Coverage includes backend quotation totals and discount rejection, quotation list filters, duplicate order prevention, and idempotent invoice issuance.
 
 ## Phase 03 payment verification
 
-Command: php artisan test --filter='DashboardPhaseSevenTest|FinanceWorkspacePhaseThreeTest|PhaseEightFinanceTest|PhaseNineClientPortalTest'
+Command: `php artisan test --filter='DashboardPhaseSevenTest|FinanceWorkspacePhaseThreeTest|PhaseEightFinanceTest|PhaseNineClientPortalTest'`
 
 Result: 10 tests passed, 54 assertions. Coverage includes currency-separated unallocated payments, client proof pending state, payment-method policy checks, no verified payment at submission, existing payment allocation, receipt creation, and client isolation.
 
@@ -39,10 +39,20 @@ No live provider, bank transfer, refund, payout, or customer notification was ex
 
 ## Phase 13 verification
 
-Targeted command: \`php artisan test --filter=FinanceWorkspacePhaseThirteenTest\`.
+Targeted command: `php artisan test --filter=FinanceWorkspacePhaseThirteenTest`.
 
 Result: 3 passed, 39 assertions. Coverage includes independent policy approval, capitalization threshold/policy enforcement, 60-month straight-line schedule, idempotent depreciation preparation, assignment conflict/return, FIFO, weighted-average, negative inventory rejection, movement records and empty dashboard data boundaries.
 
 The tests use RefreshDatabase and synthetic users, assets, inventory items and warehouses. No business database reset or live financial transaction was used.
 
-Full backend regression: 151 passed, 1 failed, 847 assertions. The failure remains the unrelated PhaseThreeApiTest role-permission fixture mismatch: PHP array union keeps the original slug, so validation returns 422 instead of the test's expected 403. Frontend lint, TypeScript and production build passed.
+## Phase 15 verification
+
+- `php artisan test --filter=FinanceWorkspacePhaseFifteenTest`: 3 passed, 15 assertions.
+- Finance Phase 02–15 targeted filter: 32 passed, 232 assertions.
+- `npm run lint`: passed.
+- `npx tsc --noEmit`: passed.
+- `npm run build`: completed with exit code 0; Next.js emitted its existing output-tracing warning about the parent `/Users/kimpu/package-lock.json`.
+- `php artisan route:list --path=admin/finance --json`: passed.
+- `git diff --check`: passed before handoff.
+
+Browser E2E, load testing, restoration, dependency scanning, and staging smoke evidence were not run in this milestone and remain open gates.

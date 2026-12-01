@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\AdminCrmOperationsController;
 use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\AdminFinanceController;
 use App\Http\Controllers\Api\AdminFinanceAssetController;
+use App\Http\Controllers\Api\AdminFinanceControlCenterController;
 use App\Http\Controllers\Api\AdminFinanceMultiEntityController;
 use App\Http\Controllers\Api\AdminLeadController;
 use App\Http\Controllers\Api\AdminMarketingController;
@@ -417,6 +418,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     Route::post('/expenses/{expenseId}/approve', [AdminProjectController::class, 'approveExpense'])->middleware('permission:projects.expenses.approve')->whereNumber('expenseId');
     Route::get('/project-reports', [AdminProjectController::class, 'report'])->middleware('permission:projects.read');
     Route::prefix('finance')->group(function () {
+        Route::get('/control-center', [AdminFinanceControlCenterController::class, 'overview'])->middleware('permission:finance.dashboard.read');
         Route::get('/dashboard', [AdminFinanceController::class, 'dashboard'])->middleware('permission:finance.dashboard.read');
         Route::get('/pricing', [AdminFinanceController::class, 'pricing'])->middleware('permission:finance.pricing.manage');
         Route::get('/packages', [AdminFinanceController::class, 'packages'])->middleware('permission:finance.packages.read');

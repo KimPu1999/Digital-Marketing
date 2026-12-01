@@ -13,3 +13,6 @@ Before production enablement, add immutable audit-event retention, object-storag
 ## Phase 13 additions
 
 The new asset/inventory endpoints use existing admin authentication and permission middleware. QR tokens are opaque and do not bypass authorization. Custody is separate from legal ownership. Tenant, legal-entity, warehouse membership, private attachment downloads and field-level financial masking need a dedicated follow-up implementation before production activation.
+# Phase 15 security boundary
+
+The new Control Center endpoint is protected by the existing Sanctum administrator guard and `finance.dashboard.read` permission. It returns aggregate and status evidence only, never credentials, account numbers, stack traces, raw SQL, or unrestricted server commands. A database connection marked healthy is operational evidence only and is not a financial integrity assertion.

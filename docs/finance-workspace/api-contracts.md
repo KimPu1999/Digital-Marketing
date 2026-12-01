@@ -38,3 +38,17 @@ Payment-proof submission uses POST /api/client/payment-proofs with an authentica
 ## Phase 13 additions
 
 Fixed-asset reads use \`finance.assets.view\`; inventory reads use \`finance.inventory.view\`. Mutations require dedicated category, policy, capitalization, custody, receipt or issue permissions. Movement mutations require an idempotency key. Asset capitalization requires an active policy and evidence/reference. Asset and inventory records are paginated with a maximum page size of 100.
+# Phase 15 additions
+
+## Unified Control Center
+
+`GET /api/admin/finance/control-center`
+
+- Authentication: Sanctum administrator session.
+- Permission: `finance.dashboard.read`.
+- Query parameters: optional `from` date, `to` date (`to` must be on/after `from`), and three-character `currency`.
+- Response: `{ data: { scope, kpis, by_currency, attention, integrity, system_health, module_status, source_registry, definitions, readiness } }`.
+- Side effects: none. The endpoint is read-only and does not approve, post, reconcile, retry, or alter records.
+- Error contract: 401 session expired, 403 permission denial, 422 invalid filters, 500 sanitized server error through the existing admin API client.
+
+The complete current route inventory can be regenerated with `php artisan route:list --path=admin/finance --json`. The route list is intentionally not copied into this document because the application is the source of truth.

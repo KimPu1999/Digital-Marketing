@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { adminGet, adminMutate } from "@/lib/admin-api";
 import { AdminPageLayout, EmptyState, ErrorState, LoadingSkeleton, StatCard, StatusIndicator, adminControlClass } from "@/components/admin-ui";
 import { GroupFinancePage } from "@/components/finance-group";
+import { FinanceControlCenter } from "@/components/finance-control-center";
 
 type MoneyMap = Record<string, string>;
 type FinanceData = { kpis: Record<string, string | number | null | MoneyMap>; by_currency: Record<string, Record<string, string>>; aging?: Record<string, Record<string, string>>; trends?: { month: string; payments: string; expenses: string }[]; definitions?: Record<string, string>; currency_warning?: string | null; filters?: { timezone?: string } };
@@ -21,6 +22,7 @@ export function FinancePage({ view = "dashboard" }: { view?: string }) {
   const isDashboard = view === "dashboard" || view === "reports";
   const isMultiEntityView = ["group-overview", "legal-entities", "ownership-structure", "reporting-groups", "group-accounts", "group-mappings", "intercompany-overview", "intercompany-agreements", "intercompany-transactions", "exchange-rates", "currency-management", "consolidation-overview", "treasury-overview"].includes(view);
   const path = useMemo(() => {
+    if (view === "control-center") return "/admin/finance/control-center";
     if (view === "intercompany-overview") return "/admin/finance/intercompany/dashboard";
     if (view === "treasury-overview") return "/admin/finance/treasury/dashboard";
     if (view === "group-overview" || view === "consolidation-overview" || view === "currency-management") return "/admin/finance/group/dashboard";
@@ -59,6 +61,7 @@ export function FinancePage({ view = "dashboard" }: { view?: string }) {
   useEffect(() => { let active = true; void (async () => { await Promise.resolve(); if (!active) return; setLoading(true); setError(null); try { const response = await adminGet<Envelope<unknown>>(path); if (active) setData(response.data); } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : "Unable to load finance data."); } finally { if (active) setLoading(false); } })(); return () => { active = false; }; }, [path, revision]);
   if (loading) return <LoadingSkeleton rows={5} />;
   if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
+  if (view === "control-center") return <FinanceControlCenter data={data as Parameters<typeof FinanceControlCenter>[0]["data"]} />;
   if (isMultiEntityView) return <GroupFinancePage view={view} data={data} onSaved={() => setRevision((value) => value + 1)} />;
   if (isDashboard) return <FinanceDashboard data={data as FinanceData} from={from} to={to} currency={currency} onFromChange={setFrom} onToChange={setTo} onCurrencyChange={setCurrency} />;
   if (view === "pricing") { const pricing = data as { packages?: Row[]; services?: Row[] }; return <AdminPageLayout><PageIntro title="Pricing" description="Published and internal pricing records remain backed by the finance tables." /><div className="mt-6 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-extrabold">Packages</h2><FinanceTable rows={pricing.packages ?? []} /></section><section><h2 className="mb-3 font-extrabold">Services</h2><FinanceTable rows={pricing.services ?? []} /></section></div></AdminPageLayout>; }
