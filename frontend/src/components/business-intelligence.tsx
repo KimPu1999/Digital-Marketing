@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BarChart3, Download, LayoutDashboard, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { adminDownload, adminGet, adminMutate } from "@/lib/admin-api";
 import { AdminPageLayout, EmptyState, ErrorState, LoadingSkeleton, StatCard, adminControlClass } from "@/components/admin-ui";
+import { datePresets, useHydratedToday } from "@/lib/hydrated-date";
 
 type Metric = { value: string | number | Record<string, string> | null; previous: string | number | Record<string, string> | null; change: number | null; available: boolean; definition: { name: string; unit: string; data_source: string } };
 type DashboardData = { filters: { from: string; to: string }; comparison: { from: string; to: string }; kpis: Record<string, Metric>; trends: { period: string; currency: string; value: string }[]; availability: Record<string, { available: boolean; source: string }> };
@@ -22,10 +23,11 @@ function valueText(value: Metric["value"], unit?: string) {
 function metricValue(value: Metric["value"]) { if (typeof value === "object" && value) return Object.values(value).reduce((sum, amount) => sum + Number(amount), 0); return typeof value === "number" ? value : Number(value ?? 0); }
 
 export function BusinessIntelligencePage({ section = "dashboard" }: { section?: string }) {
-  const [data, setData] = useState<DashboardData | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [from, setFrom] = useState(() => new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10)); const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [data, setData] = useState<DashboardData | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const today = useHydratedToday(); const defaults = datePresets(today).last30 ?? ["", ""]; const activeFrom = from || defaults[0]; const activeTo = to || defaults[1];
   const [refresh, setRefresh] = useState(0);
   const path = section === "dashboard" ? "/admin/analytics/dashboard" : `/admin/analytics/${section}`;
-  useEffect(() => { let active = true; const query = new URLSearchParams({ from, to }); adminGet<Envelope<DashboardData>>(`${path}?${query}`).then((response) => { if (active) { setData(response.data); setError(null); } }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load business intelligence data."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [path, from, to, refresh]);
+  useEffect(() => { let active = true; const query = new URLSearchParams({ from: activeFrom, to: activeTo }); adminGet<Envelope<DashboardData>>(`${path}?${query}`).then((response) => { if (active) { setData(response.data); setError(null); } }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load business intelligence data."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [path, activeFrom, activeTo, refresh]);
   const title = section === "dashboard" ? "Executive overview" : `${section.replaceAll("-", " ")} analytics`;
   if (loading) return <AdminPageLayout><LoadingSkeleton rows={6} /></AdminPageLayout>;
   if (error) return <AdminPageLayout><ErrorState message={error} onRetry={() => setRefresh((value) => value + 1)} /></AdminPageLayout>;
