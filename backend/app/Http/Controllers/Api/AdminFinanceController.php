@@ -23,6 +23,7 @@ use App\Models\FinanceSubscription;
 use App\Models\FinanceTaxRate;
 use App\Models\FinanceTransaction;
 use App\Models\FinanceVendor;
+use App\Models\FinanceBankAccount;
 use App\Models\Package;
 use App\Models\Service;
 use App\Services\FinanceInvoiceService;
@@ -31,6 +32,7 @@ use App\Services\FinanceExpenseService;
 use App\Services\FinanceMoney;
 use App\Services\FinanceSupplierService;
 use App\Services\FinanceReceivableService;
+use App\Services\FinanceBankAccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,7 +40,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money, private readonly FinanceSupplierService $supplierService, private readonly FinanceReceivableService $receivableService, private readonly FinanceBankAccountService $bankAccountService) {}
 
     public function dashboard(Request $request)
     {
@@ -602,6 +604,24 @@ class AdminFinanceController extends Controller
     public function settings(Request $request)
     {
         return response()->json(['data' => FinanceBillingSetting::orderBy('key')->get()->map(fn ($setting) => ['key' => $setting->key, 'value' => $setting->is_sensitive ? null : $setting->value, 'is_sensitive' => $setting->is_sensitive])]);
+    }
+
+    public function bankAccounts(Request $request)
+    {
+        $query = FinanceBankAccount::query()->where('status', '!=', 'archived')->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())))->when($request->filled('search'), fn ($builder) => $builder->where(fn ($nested) => $nested->where('display_name', 'like', '%'.$request->string('search')->toString().'%')->orWhere('reference', 'like', '%'.$request->string('search')->toString().'%')));
+        return response()->json(['data' => $query->latest()->paginate($this->perPage($request))]);
+    }
+
+    public function storeBankAccount(Request $request)
+    {
+        $data = $request->validate(['reference' => 'nullable|string|max:40|unique:finance_bank_accounts,reference', 'bank_name' => 'required|string|max:160', 'display_name' => 'required|string|max:160', 'account_holder' => 'nullable|string|max:160', 'account_number' => 'nullable|string|max:160', 'account_type' => 'required|in:operating,savings,reserve,foreign_currency,restricted,other', 'currency' => 'required|string|size:3', 'legal_entity_id' => 'nullable|integer', 'is_restricted' => 'boolean', 'opening_balance' => 'nullable|numeric', 'opening_balance_date' => 'nullable|date', 'reconciliation_frequency' => 'nullable|in:daily,weekly,monthly,quarterly']);
+        return response()->json(['data' => $this->bankAccountService->create($data, $request->user())], 201);
+    }
+
+    public function updateBankAccountStatus(Request $request, int $id)
+    {
+        $data = $request->validate(['status' => 'required|in:active,inactive,archived']);
+        return response()->json(['data' => $this->bankAccountService->transition(FinanceBankAccount::findOrFail($id), $data['status'])]);
     }
 
     public function updateSetting(Request $request, string $key)

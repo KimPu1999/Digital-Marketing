@@ -13,6 +13,7 @@ Object.assign(requiredPermissions, { "Agency operations center": "dashboard.read
 Object.assign(requiredPermissions, { "SaaS operations": "operations.dashboard.view" });
 Object.assign(requiredPermissions, { "Service assignments": "services.manage" });
 Object.assign(requiredPermissions, { "Outstanding invoices": "finance.receivables.read", "Receivables aging": "finance.receivables.read" });
+Object.assign(requiredPermissions, { "Bank accounts": "finance.banking.read" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
@@ -42,7 +43,7 @@ const navigation: NavigationItem[] = [
   { label: "Marketing analytics workspace", href: "/admin/analytics/marketing", icon: "✦", group: "Business intelligence" },
   { label: "Financial analytics", href: "/admin/analytics/finance", icon: "₿", group: "Business intelligence" },
   { label: "Support analytics", href: "/admin/analytics/support", icon: "◌", group: "Business intelligence" },
-  { label: "Report center", href: "/admin/analytics/business", icon: "▤", group: "Business intelligence" },
+  { label: "Report center", href: "/admin/analytics/reports", icon: "▤", group: "Business intelligence" },
   { label: "Security overview", href: "/admin/security", icon: "◈", group: "Security center" },
   { label: "Security events", href: "/admin/security/events", icon: "≡", group: "Security center" },
   { label: "Login history", href: "/admin/security/login-history", icon: "↗", group: "Security center" },
@@ -152,6 +153,7 @@ const navigation: NavigationItem[] = [
   { label: "Finance reports", href: "/admin/finance/reports", icon: "▥", group: "Finance" },
   { label: "Finance transactions", href: "/admin/finance/transactions", icon: "≡", group: "Finance" },
   { label: "Billing settings", href: "/admin/finance/settings", icon: "⚙", group: "Finance" },
+  { label: "Bank accounts", href: "/admin/finance/banking/accounts", icon: "▣", group: "Banking" },
   { label: "Pages & builder", href: "/admin/pages", icon: "▱", group: "Website management" },
   { label: "Services", href: "/admin/services", icon: "✦", group: "Website management" },
   { label: "Pricing & packages", href: "/admin/packages", icon: "▣", group: "Website management" },
