@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FinanceSubscription extends Model
 {
@@ -16,5 +17,10 @@ class FinanceSubscription extends Model
     public function items(): HasMany
     {
         return $this->hasMany(FinanceSubscriptionItem::class, 'subscription_id');
+    }
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(Package::class, 'package_id');
     }
 }

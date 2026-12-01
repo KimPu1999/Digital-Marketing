@@ -154,6 +154,14 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/tenants', [PlatformAdminController::class, 'tenants'])->middleware('permission:platform.tenants.view');
         Route::post('/tenants', [PlatformAdminController::class, 'storeTenant'])->middleware('permission:platform.tenants.create');
         Route::patch('/tenants/{client}', [PlatformAdminController::class, 'updateTenant'])->middleware('permission:platform.tenants.update')->whereNumber('client');
+        Route::get('/tenants/{client}', [PlatformAdminController::class, 'showTenant'])->middleware('permission:platform.tenants.view')->whereNumber('client');
+        Route::get('/tenants/{client}/billing', [PlatformAdminController::class, 'tenantBilling'])->middleware('permission:platform.billing.view')->whereNumber('client');
+        Route::get('/tenants/{client}/workspaces', [PlatformAdminController::class, 'tenantWorkspaces'])->middleware('permission:platform.tenants.view')->whereNumber('client');
+        Route::get('/tenants/{client}/activity', [PlatformAdminController::class, 'tenantActivity'])->middleware('permission:platform.tenants.audit.view')->whereNumber('client');
+        Route::post('/tenants/{client}/activate', [PlatformAdminController::class, 'activateTenant'])->middleware('permission:platform.tenants.activate')->whereNumber('client');
+        Route::post('/tenants/{client}/suspend', [PlatformAdminController::class, 'suspendTenant'])->middleware('permission:platform.tenants.suspend')->whereNumber('client');
+        Route::post('/tenants/{client}/restore', [PlatformAdminController::class, 'restoreTenant'])->middleware('permission:platform.tenants.restore')->whereNumber('client');
+        Route::post('/tenants/{client}/archive', [PlatformAdminController::class, 'archiveTenant'])->middleware('permission:platform.tenants.archive')->whereNumber('client');
     });
     Route::prefix('service-assignments')->middleware('permission:services.manage')->group(function () {
         Route::get('/clients', [AdminServiceAssignmentController::class, 'clients']);
