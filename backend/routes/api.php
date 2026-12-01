@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\AdminGrowthController;
 use App\Http\Controllers\Api\AdminSettingsController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\PlatformAdminController;
+use App\Http\Controllers\Api\AgencyDashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
@@ -143,6 +144,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/tenants', [PlatformAdminController::class, 'tenants'])->middleware('permission:platform.tenants.view');
         Route::post('/tenants', [PlatformAdminController::class, 'storeTenant'])->middleware('permission:platform.tenants.create');
         Route::patch('/tenants/{client}', [PlatformAdminController::class, 'updateTenant'])->middleware('permission:platform.tenants.update')->whereNumber('client');
+    });
+    Route::prefix('agency')->middleware('permission:dashboard.read')->group(function () {
+        Route::get('/overview', [AgencyDashboardController::class, 'overview']);
     });
     Route::prefix('websites')->middleware('permission:websites.view')->group(function () {
         Route::get('/dashboard', [AdminWebsiteBuilderController::class, 'dashboard']);
