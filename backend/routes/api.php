@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\AgencyDashboardController;
 use App\Http\Controllers\Api\EmployeeDashboardController;
+use App\Http\Controllers\Api\MarketingIntelligenceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
@@ -151,6 +152,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     });
     Route::prefix('employee')->middleware('permission:projects.read')->group(function () {
         Route::get('/overview', [EmployeeDashboardController::class, 'overview']);
+    });
+    Route::prefix('marketing-intelligence')->middleware('permission:marketing.read')->group(function () {
+        Route::get('/overview', [MarketingIntelligenceController::class, 'overview']);
     });
     Route::prefix('websites')->middleware('permission:websites.view')->group(function () {
         Route::get('/dashboard', [AdminWebsiteBuilderController::class, 'dashboard']);
