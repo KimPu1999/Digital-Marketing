@@ -450,7 +450,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/credit-notes/{id}/issue', [AdminFinanceController::class, 'issueCreditNote'])->middleware('permission:finance.credit_notes.issue')->whereNumber('id');
         Route::get('/expenses', [AdminFinanceController::class, 'expenses'])->middleware('permission:finance.expenses.read');
         Route::post('/expenses', [AdminFinanceController::class, 'storeExpense'])->middleware('permission:finance.expenses.create');
+        Route::post('/expenses/{id}/submit', [AdminFinanceController::class, 'submitExpense'])->middleware('permission:finance.expenses.create')->whereNumber('id');
         Route::post('/expenses/{id}/approve', [AdminFinanceController::class, 'approveExpense'])->middleware('permission:finance.expenses.approve')->whereNumber('id');
+        Route::get('/expense-categories', [AdminFinanceController::class, 'expenseCategories'])->middleware('permission:finance.expense_categories.read');
+        Route::post('/expense-categories', [AdminFinanceController::class, 'storeExpenseCategory'])->middleware('permission:finance.expense_categories.manage');
         Route::get('/currencies', [AdminFinanceController::class, 'currencies'])->middleware('permission:finance.currencies.manage');
         Route::post('/currencies', [AdminFinanceController::class, 'storeCurrency'])->middleware('permission:finance.currencies.manage');
         Route::get('/taxes', [AdminFinanceController::class, 'taxes'])->middleware('permission:finance.taxes.manage');

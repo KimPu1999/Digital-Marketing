@@ -10,6 +10,7 @@ use App\Models\FinanceCreditNote;
 use App\Models\FinanceCurrency;
 use App\Models\FinanceDiscount;
 use App\Models\FinanceExpense;
+use App\Models\FinanceExpenseCategory;
 use App\Models\FinanceInvoice;
 use App\Models\FinancePackagePrice;
 use App\Models\FinancePayment;
@@ -26,6 +27,7 @@ use App\Models\Package;
 use App\Models\Service;
 use App\Services\FinanceInvoiceService;
 use App\Services\FinanceCreditNoteService;
+use App\Services\FinanceExpenseService;
 use App\Services\FinanceMoney;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +36,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminFinanceController extends Controller
 {
-    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceMoney $money) {}
+    public function __construct(private readonly FinanceInvoiceService $invoiceService, private readonly FinanceCreditNoteService $creditNoteService, private readonly FinanceExpenseService $expenseService, private readonly FinanceMoney $money) {}
 
     public function dashboard(Request $request)
     {
@@ -467,22 +469,39 @@ class AdminFinanceController extends Controller
 
     public function expenses(Request $request)
     {
-        return response()->json(['data' => FinanceExpense::latest()->paginate($this->perPage($request))]);
+        $query = FinanceExpense::with(['category', 'vendor'])->latest();
+        $query->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
+        $query->when($request->filled('currency'), fn ($q) => $q->where('currency', strtoupper($request->string('currency')->toString())));
+        $query->when($request->filled('from'), fn ($q) => $q->whereDate('expense_date', '>=', $request->date('from')));
+        $query->when($request->filled('to'), fn ($q) => $q->whereDate('expense_date', '<=', $request->date('to')));
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
 
     public function storeExpense(Request $request)
     {
-        $data = $request->validate(['category_id' => 'nullable|exists:finance_expense_categories,id', 'vendor_id' => 'nullable|exists:finance_vendors,id', 'client_id' => 'nullable|exists:clients,id', 'project_id' => 'nullable|exists:projects,id', 'campaign_id' => 'nullable|exists:marketing_campaigns,id', 'description' => 'required|string|max:255', 'amount' => 'required|numeric|gt:0', 'currency' => 'required|string|size:3', 'expense_date' => 'required|date', 'notes' => 'nullable|string']);
-
-        return response()->json(['data' => FinanceExpense::create($data + ['created_by' => $request->user()->id, 'status' => 'submitted'])], 201);
+        $data = $request->validate(['category_id' => 'nullable|exists:finance_expense_categories,id', 'vendor_id' => 'nullable|exists:finance_vendors,id', 'client_id' => 'nullable|exists:clients,id', 'project_id' => 'nullable|exists:projects,id', 'campaign_id' => 'nullable|exists:marketing_campaigns,id', 'employee_id' => 'nullable|exists:users,id', 'description' => 'required|string|max:255', 'business_purpose' => 'nullable|string|max:5000', 'amount' => 'nullable|numeric|gt:0', 'net_amount' => 'nullable|numeric|gt:0', 'tax_amount' => 'nullable|numeric|min:0', 'currency' => 'required|string|size:3', 'payment_source' => 'nullable|in:company_paid,employee_paid', 'billable' => 'nullable|boolean', 'expense_date' => 'required|date', 'notes' => 'nullable|string', 'idempotency_key' => 'nullable|string|max:255|unique:finance_expenses,idempotency_key']);
+        return response()->json(['data' => $this->expenseService->createDraft($data, $request->user())], 201);
     }
 
     public function approveExpense(Request $request, int $id)
     {
-        $expense = FinanceExpense::findOrFail($id);
-        $expense->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
+        return response()->json(['data' => $this->expenseService->approve(FinanceExpense::findOrFail($id), $request->user())]);
+    }
 
-        return response()->json(['data' => $expense->fresh()]);
+    public function submitExpense(int $id)
+    {
+        return response()->json(['data' => $this->expenseService->submit(FinanceExpense::findOrFail($id))]);
+    }
+
+    public function expenseCategories(Request $request)
+    {
+        return response()->json(['data' => FinanceExpenseCategory::with('children')->whereNull('archived_at')->orderBy('name')->paginate($this->perPage($request))]);
+    }
+
+    public function storeExpenseCategory(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string|max:160', 'slug' => 'required|string|max:160|unique:finance_expense_categories,slug', 'code' => 'nullable|string|max:40|unique:finance_expense_categories,code', 'parent_id' => 'nullable|exists:finance_expense_categories,id', 'description' => 'nullable|string', 'receipt_required' => 'boolean', 'reimbursement_eligible' => 'boolean']);
+        return response()->json(['data' => $this->expenseService->createCategory($data)], 201);
     }
 
     public function currencies(Request $request)
