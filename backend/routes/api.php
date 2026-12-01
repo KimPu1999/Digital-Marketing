@@ -411,6 +411,18 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/feedback', [AdminAiController::class, 'feedback'])->middleware('permission:ai.assistant.use');
         Route::get('/settings', [AdminAiController::class, 'settings'])->middleware('permission:ai.settings.manage');
         Route::put('/settings', [AdminAiController::class, 'updateSetting'])->middleware('permission:ai.settings.manage');
+        Route::get('/agents', [AdminAiController::class, 'agents'])->middleware('permission:ai.agents.view');
+        Route::post('/agents', [AdminAiController::class, 'storeAgent'])->middleware('permission:ai.agents.manage');
+        Route::put('/agents/{agent}', [AdminAiController::class, 'updateAgent'])->middleware('permission:ai.agents.manage')->whereNumber('agent');
+        Route::post('/agents/{agent}/publish', [AdminAiController::class, 'publishAgent'])->middleware('permission:ai.agents.manage')->whereNumber('agent');
+        Route::post('/agents/{agent}/pause', [AdminAiController::class, 'pauseAgent'])->middleware('permission:ai.agents.manage')->whereNumber('agent');
+        Route::get('/tools', [AdminAiController::class, 'tools'])->middleware('permission:ai.agents.view');
+        Route::post('/tools', [AdminAiController::class, 'storeTool'])->middleware('permission:ai.agents.manage');
+        Route::get('/agent-runs', [AdminAiController::class, 'agentRuns'])->middleware('permission:ai.agents.view');
+        Route::post('/agents/{agent}/runs', [AdminAiController::class, 'runAgent'])->middleware('permission:ai.agents.execute')->whereNumber('agent');
+        Route::post('/agent-runs/{run}/decision', [AdminAiController::class, 'decideAgentRun'])->middleware('permission:ai.approvals.review')->whereNumber('run');
+        Route::post('/agent-runs/{run}/execute', [AdminAiController::class, 'executeAgentRun'])->middleware('permission:ai.agents.execute')->whereNumber('run');
+        Route::get('/agent-runs/{run}/events', [AdminAiController::class, 'agentEvents'])->middleware('permission:ai.audit_logs.view')->whereNumber('run');
     });
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', AdminDashboardController::class);

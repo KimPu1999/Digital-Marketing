@@ -4,6 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiApproval;
+use App\Models\AiAgent;
+use App\Models\AiAgentRun;
+use App\Models\AiAgentVersion;
+use App\Models\AiExecutionEvent;
+use App\Models\AiToolDefinition;
 use App\Models\AiBrandProfile;
 use App\Models\AiConversation;
 use App\Models\AiDocument;
@@ -17,6 +22,7 @@ use App\Models\AiUsageRecord;
 use App\Models\AuditLog;
 use App\Services\Ai\AiGenerationService;
 use App\Services\Ai\AiProviderFactory;
+use App\Services\Ai\AgentRuntimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +33,91 @@ use Throwable;
 
 class AdminAiController extends Controller
 {
+    public function agents(Request $request): JsonResponse
+    {
+        return response()->json(['data' => AiAgent::with('creator:id,name')->withCount('runs')->latest()->paginate(min(max($request->integer('per_page', 30), 1), 100))]);
+    }
+
+    public function storeAgent(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], 'slug' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9-]+$/', 'unique:ai_agents,slug'], 'category' => ['nullable', 'string', 'max:80'], 'instructions' => ['required', 'string', 'max:20000'], 'allowed_tools' => ['nullable', 'array'], 'automation_level' => ['sometimes', 'in:assistive,approval_required,autonomous'], 'limits' => ['nullable', 'array'], 'approval_policy' => ['nullable', 'array']]);
+        $agent = AiAgent::create($data + ['created_by' => $request->user()->id, 'status' => 'draft', 'is_active' => false]);
+        $this->createAgentVersion($agent, $request->user()->id, 'Initial draft');
+        $this->audit($request, 'ai.agent.created', $agent, ['status' => $agent->status]);
+        return response()->json(['data' => $agent->fresh('versions')], 201);
+    }
+
+    public function updateAgent(Request $request, int $agent): JsonResponse
+    {
+        $record = AiAgent::findOrFail($agent);
+        $data = $request->validate(['name' => ['sometimes', 'string', 'max:160'], 'instructions' => ['sometimes', 'string', 'max:20000'], 'category' => ['nullable', 'string', 'max:80'], 'allowed_tools' => ['nullable', 'array'], 'automation_level' => ['sometimes', 'in:assistive,approval_required,autonomous'], 'limits' => ['nullable', 'array'], 'approval_policy' => ['nullable', 'array'], 'change_note' => ['nullable', 'string', 'max:1000']]);
+        $record->update(collect($data)->except('change_note')->all());
+        $this->createAgentVersion($record, $request->user()->id, $data['change_note'] ?? null);
+        $this->audit($request, 'ai.agent.updated', $record, ['version' => $record->versions()->max('version')]);
+        return response()->json(['data' => $record->fresh('versions')]);
+    }
+
+    public function publishAgent(Request $request, int $agent): JsonResponse
+    {
+        $record = AiAgent::findOrFail($agent);
+        $version = $record->versions()->latest('version')->firstOrFail();
+        $record->update(['status' => 'active', 'is_active' => true, 'published_version' => $version->version]);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+        $this->audit($request, 'ai.agent.published', $record, ['version' => $version->version]);
+        return response()->json(['data' => $record->fresh()]);
+    }
+
+    public function pauseAgent(Request $request, int $agent): JsonResponse
+    {
+        $record = AiAgent::findOrFail($agent);
+        $record->update(['status' => 'paused', 'is_active' => false]);
+        $this->audit($request, 'ai.agent.paused', $record);
+        return response()->json(['data' => $record->fresh()]);
+    }
+
+    public function tools(): JsonResponse
+    {
+        return response()->json(['data' => AiToolDefinition::orderBy('risk_level')->orderBy('name')->get()]);
+    }
+
+    public function storeTool(Request $request): JsonResponse
+    {
+        $data = $request->validate(['slug' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/', 'unique:ai_tool_definitions,slug'], 'name' => ['required', 'string', 'max:160'], 'risk_level' => ['required', 'in:read,write,external,financial'], 'input_schema' => ['nullable', 'array'], 'capabilities' => ['nullable', 'array'], 'requires_approval' => ['sometimes', 'boolean']]);
+        $tool = AiToolDefinition::create($data + ['requires_approval' => true]);
+        $this->audit($request, 'ai.tool.registered', $tool, ['risk_level' => $tool->risk_level]);
+        return response()->json(['data' => $tool], 201);
+    }
+
+    public function agentRuns(Request $request, AgentRuntimeService $runtime): JsonResponse
+    {
+        $query = AiAgentRun::with(['agent:id,name,slug', 'toolExecutions'])->latest();
+        if (! $request->user()->hasPermission('ai.agents.manage')) $query->where('user_id', $request->user()->id);
+        return response()->json(['data' => $query->paginate(min(max($request->integer('per_page', 30), 1), 100))]);
+    }
+
+    public function runAgent(Request $request, int $agent, AgentRuntimeService $runtime): JsonResponse
+    {
+        $data = $request->validate(['message' => ['required', 'string', 'max:20000'], 'client_id' => ['nullable', 'integer', 'exists:clients,id'], 'idempotency_key' => ['nullable', 'string', 'max:120']]);
+        try { $run = $runtime->start($request->user(), AiAgent::findOrFail($agent), $data, $data['client_id'] ?? null, $data['idempotency_key'] ?? null); } catch (RuntimeException $exception) { return response()->json(['message' => $exception->getMessage()], 422); }
+        return response()->json(['data' => $run], $run->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function decideAgentRun(Request $request, int $run, AgentRuntimeService $runtime): JsonResponse
+    {
+        $data = $request->validate(['decision' => ['required', 'in:approved,rejected'], 'decision_note' => ['nullable', 'string', 'max:2000']]);
+        return response()->json(['data' => $runtime->decide($request->user(), AiAgentRun::findOrFail($run), $data['decision'], $data['decision_note'] ?? null)]);
+    }
+
+    public function executeAgentRun(Request $request, int $run, AgentRuntimeService $runtime): JsonResponse
+    {
+        try { return response()->json(['data' => $runtime->executeProposal($request->user(), AiAgentRun::with('agent')->findOrFail($run))]); } catch (RuntimeException $exception) { return response()->json(['message' => $exception->getMessage()], 422); }
+    }
+
+    public function agentEvents(Request $request, int $run): JsonResponse
+    {
+        return response()->json(['data' => AiExecutionEvent::where('ai_agent_run_id', $run)->latest()->paginate(50)]);
+    }
+
     public function dashboard(Request $request): JsonResponse
     {
         $query = AiUsageRecord::query()->where('created_at', '>=', now()->subDays(min((int) $request->integer('days', 30), 365)));
@@ -406,6 +497,12 @@ class AdminAiController extends Controller
                 $query->where($field, $request->integer($field));
             }
         }
+    }
+
+    private function createAgentVersion(AiAgent $agent, int $userId, ?string $changeNote = null): AiAgentVersion
+    {
+        $version = ((int) $agent->versions()->max('version')) + 1;
+        return $agent->versions()->create(['created_by' => $userId, 'version' => $version, 'configuration' => ['name' => $agent->name, 'slug' => $agent->slug, 'category' => $agent->category, 'instructions' => $agent->instructions, 'allowed_tools' => $agent->allowed_tools ?? [], 'automation_level' => $agent->automation_level, 'limits' => $agent->limits ?? [], 'approval_policy' => $agent->approval_policy ?? []], 'status' => 'draft', 'change_note' => $changeNote]);
     }
 
     private function audit(Request $request, string $action, ?object $model = null, array $metadata = []): void
