@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\FinanceInvoice;
+use App\Models\Service;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PhaseNineClientPortalTest extends TestCase
@@ -43,5 +45,40 @@ class PhaseNineClientPortalTest extends TestCase
         $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
 
         $this->actingAs($customer, 'sanctum')->getJson('/api/client/dashboard')->assertOk()->assertJsonPath('data.membership.has_membership', false)->assertJsonPath('data.counts.projects', 0)->assertJsonPath('data.counts.campaigns', 0);
+    }
+
+    public function test_customer_can_create_a_scoped_support_ticket(): void
+    {
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $client = Client::create(['identifier' => 'CLI-TICKET01', 'full_name' => 'Ticket client', 'user_id' => $customer->id, 'membership_verified_at' => now(), 'status' => 'active']);
+
+        $this->actingAs($customer, 'sanctum')->postJson('/api/client/support-tickets', ['subject' => 'Need help', 'description' => 'Please review this request.', 'category' => 'general', 'priority' => 'normal'])
+            ->assertCreated()
+            ->assertJsonPath('data.client_id', $client->id)
+            ->assertJsonPath('data.status', 'open');
+
+        $this->assertDatabaseHas('support_tickets', ['client_id' => $client->id, 'subject' => 'Need help', 'status' => 'open']);
+        $this->assertSame(1, DB::table('support_tickets')->where('client_id', $client->id)->count());
+    }
+
+    public function test_agency_can_assign_and_share_a_service_without_exposing_it_to_other_clients(): void
+    {
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $other = User::factory()->create(['email_verified_at' => now()]);
+        $other->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $client = Client::create(['identifier' => 'CLI-SERVICE01', 'full_name' => 'Service client', 'user_id' => $customer->id, 'membership_verified_at' => now(), 'status' => 'active']);
+        Client::create(['identifier' => 'CLI-SERVICE02', 'full_name' => 'Other service client', 'user_id' => $other->id, 'membership_verified_at' => now(), 'status' => 'active']);
+        $service = Service::create(['title' => 'Search strategy', 'slug' => 'search-strategy', 'description' => 'A shared service.', 'status' => 'published', 'published_at' => now()]);
+
+        $payload = ['client_id' => $client->id, 'service_id' => $service->id, 'amount' => 500, 'currency' => 'USD', 'billing_frequency' => 'monthly', 'status' => 'active', 'client_visible' => true, 'idempotency_key' => 'assign-service-001'];
+        $this->actingAs($admin, 'sanctum')->postJson('/api/admin/service-assignments', $payload)->assertCreated()->assertJsonPath('data.client_visible', true);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/services')->assertOk()->assertJsonFragment(['title' => 'Search strategy']);
+        $this->actingAs($other, 'sanctum')->getJson('/api/client/services')->assertOk()->assertJsonMissing(['title' => 'Search strategy']);
+        $this->actingAs($admin, 'sanctum')->postJson('/api/admin/service-assignments', $payload)->assertOk();
+        $this->actingAs($admin, 'sanctum')->postJson('/api/admin/service-assignments', array_merge($payload, ['idempotency_key' => 'assign-service-002']))->assertConflict();
     }
 }

@@ -99,7 +99,13 @@ class ClientPortalController extends Controller
     {
         $clientIds = $this->clientIds($request);
 
-        return response()->json(['data' => FinanceSubscription::whereIn('client_id', $clientIds)->with('items')->whereIn('status', ['active', 'trialing', 'paused'])->latest()->paginate($this->perPage($request))]);
+        return response()->json(['data' => FinanceSubscription::whereIn('client_id', $clientIds)->where('client_visible', true)->with(['items.service', 'items.package'])->whereIn('status', ['active', 'trialing', 'paused', 'completed'])->latest()->paginate($this->perPage($request))]);
+    }
+
+    public function service(Request $request, int $id)
+    {
+        $subscription = FinanceSubscription::whereIn('client_id', $this->clientIds($request))->where('client_visible', true)->whereIn('status', ['active', 'trialing', 'paused', 'completed'])->with(['items.service', 'items.package'])->findOrFail($id);
+        return response()->json(['data' => $subscription]);
     }
 
     public function orders(Request $request)

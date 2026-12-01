@@ -11,9 +11,11 @@ const requiredPermissions: Record<string, string> = { "System overview": "system
 
 Object.assign(requiredPermissions, { "Agency operations center": "dashboard.read", "Employee workspace": "projects.read", "Marketing intelligence": "marketing.read", "AI executive intelligence": "ai.dashboard.view", "BI Studio": "analytics.dashboard.view", "Unified administration": "system.view", "Platform control center": "platform.dashboard.view", "Tenant management": "platform.tenants.view", "AI agents": "ai.agents.view", "CDP & omnichannel": "cdp.dashboard.view", "Advertising platform": "advertising.dashboard.view", "SEO intelligence": "seo.intelligence.view", "Social media": "social.platform.view", "Website builder": "websites.view", "Commerce platform": "commerce.platform.view", "Resource operations": "operations.dashboard.view", "Unified operating system": "unified.dashboard.view" });
 Object.assign(requiredPermissions, { "SaaS operations": "operations.dashboard.view" });
+Object.assign(requiredPermissions, { "Service assignments": "services.manage" });
 
 const navigation: NavigationItem[] = [
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
+  { label: "Service assignments", href: "/admin/service-assignments", icon: "◇", group: "Platform administration" },
   { label: "Agency operations center", href: "/admin/agency", icon: "◈", group: "Agency workspace" },
   { label: "Employee workspace", href: "/admin/employee", icon: "◎", group: "Workforce" },
   { label: "Marketing intelligence", href: "/admin/marketing/intelligence", icon: "✦", group: "Marketing" },

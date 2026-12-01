@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\AdminProjectController;
 use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSecurityGovernanceController;
 use App\Http\Controllers\Api\AdminOperationsController;
+use App\Http\Controllers\Api\AdminServiceAssignmentController;
 use App\Http\Controllers\Api\SaasOperationsController;
 use App\Http\Controllers\Api\AdminGrowthController;
 use App\Http\Controllers\Api\AdminSettingsController;
@@ -112,6 +113,7 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
     Route::put('/settings', [ClientPortalController::class, 'updateSettings']);
     Route::get('/memberships', [ClientPortalController::class, 'memberships']);
     Route::get('/services', [ClientPortalController::class, 'services']);
+    Route::get('/services/{id}', [ClientPortalController::class, 'service'])->whereNumber('id');
     Route::get('/orders', [ClientPortalController::class, 'orders']);
     Route::get('/projects', [ClientPortalController::class, 'projects']);
     Route::get('/projects/{id}', [ClientPortalController::class, 'project'])->whereNumber('id');
@@ -149,6 +151,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/tenants', [PlatformAdminController::class, 'tenants'])->middleware('permission:platform.tenants.view');
         Route::post('/tenants', [PlatformAdminController::class, 'storeTenant'])->middleware('permission:platform.tenants.create');
         Route::patch('/tenants/{client}', [PlatformAdminController::class, 'updateTenant'])->middleware('permission:platform.tenants.update')->whereNumber('client');
+    });
+    Route::prefix('service-assignments')->middleware('permission:services.manage')->group(function () {
+        Route::get('/', [AdminServiceAssignmentController::class, 'index']);
+        Route::post('/', [AdminServiceAssignmentController::class, 'store']);
+        Route::patch('/{subscription}/visibility', [AdminServiceAssignmentController::class, 'visibility'])->whereNumber('subscription');
     });
     Route::prefix('agency')->middleware('permission:dashboard.read')->group(function () {
         Route::get('/overview', [AgencyDashboardController::class, 'overview']);
