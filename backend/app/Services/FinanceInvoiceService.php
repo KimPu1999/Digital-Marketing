@@ -84,12 +84,18 @@ final class FinanceInvoiceService
 
     public function issue(FinanceInvoice $invoice): FinanceInvoice
     {
-        if ($invoice->status !== 'draft') {
-            throw ValidationException::withMessages(['invoice' => 'Only draft invoices can be issued.']);
-        }
-        $invoice->update(['status' => 'issued', 'issue_date' => $invoice->issue_date ?? now()->toDateString(), 'issued_at' => now(), 'billing_snapshot' => ['number' => $invoice->number, 'currency' => $invoice->currency, 'subtotal' => (string) $invoice->subtotal, 'discount_amount' => (string) $invoice->discount_amount, 'tax_amount' => (string) $invoice->tax_amount, 'total' => (string) $invoice->total, 'items' => $invoice->items->toArray()]]);
+        return DB::transaction(function () use ($invoice): FinanceInvoice {
+            $invoice = FinanceInvoice::query()->lockForUpdate()->with('items')->findOrFail($invoice->id);
+            if ($invoice->status === 'issued') {
+                return $invoice;
+            }
+            if ($invoice->status !== 'draft') {
+                throw ValidationException::withMessages(['invoice' => 'Only draft invoices can be issued.']);
+            }
+            $invoice->update(['status' => 'issued', 'issue_date' => $invoice->issue_date ?? now()->toDateString(), 'issued_at' => now(), 'billing_snapshot' => ['number' => $invoice->number, 'currency' => $invoice->currency, 'subtotal' => (string) $invoice->subtotal, 'discount_amount' => (string) $invoice->discount_amount, 'tax_amount' => (string) $invoice->tax_amount, 'total' => (string) $invoice->total, 'items' => $invoice->items->toArray()]]);
 
-        return $invoice->fresh('items');
+            return $invoice->fresh('items');
+        });
     }
 
     public function allocate(FinancePayment $payment, FinanceInvoice $invoice, string $amount, User $actor): FinancePaymentAllocation

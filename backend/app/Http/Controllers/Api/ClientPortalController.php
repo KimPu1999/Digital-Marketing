@@ -157,13 +157,21 @@ class ClientPortalController extends Controller
     public function acceptQuotation(Request $request, int $id)
     {
         $data = $request->validate(['version' => ['required', 'integer', 'min:1']]);
-        $quote = DB::table('crm_quotations')->whereIn('client_id', $this->clientIds($request))->where('id', $id)->whereIn('status', ['approved', 'sent'])->first();
-        abort_unless($quote, 404);
-        abort_if((int) $quote->version !== (int) $data['version'], 409, 'This quotation version is no longer current.');
-        abort_if($quote->valid_until && now()->startOfDay()->gt($quote->valid_until), 422, 'This quotation has expired.');
-        DB::table('crm_quotations')->where('id', $id)->update(['status' => 'accepted', 'accepted_at' => now(), 'updated_at' => now()]);
+        $quote = DB::transaction(function () use ($request, $id, $data) {
+            $quote = DB::table('crm_quotations')->whereIn('client_id', $this->clientIds($request))->where('id', $id)->lockForUpdate()->first();
+            abort_unless($quote, 404);
+            abort_if((int) $quote->version !== (int) $data['version'], 409, 'This quotation version is no longer current.');
+            if ($quote->status === 'accepted') {
+                return $quote;
+            }
+            abort_unless(in_array($quote->status, ['approved', 'sent'], true), 422, 'This quotation is not eligible for acceptance.');
+            abort_if($quote->valid_until && now()->startOfDay()->gt($quote->valid_until), 422, 'This quotation has expired.');
+            DB::table('crm_quotations')->where('id', $id)->update(['status' => 'accepted', 'accepted_at' => now(), 'updated_at' => now()]);
 
-        return response()->json(['data' => DB::table('crm_quotations')->find($id)]);
+            return DB::table('crm_quotations')->find($id);
+        });
+
+        return response()->json(['data' => $quote]);
     }
 
     public function contracts(Request $request)

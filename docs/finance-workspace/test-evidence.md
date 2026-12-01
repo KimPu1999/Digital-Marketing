@@ -14,6 +14,12 @@ Existing Phase Eight coverage verifies server-side invoice totals, payment idemp
 
 Frontend verification: `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. No controlled performance measurement or browser E2E result is claimed.
 
+## Phase 02 commercial verification
+
+Command: `php artisan test --filter=FinanceWorkspacePhaseTwoTest`
+
+Result: 3 tests passed, 16 assertions. Coverage includes backend quotation totals and discount rejection, quotation list filters, duplicate order prevention, and idempotent invoice issuance.
+
 ## Required next tests
 
 - payment-proof approval/rejection/additional-evidence state transitions;

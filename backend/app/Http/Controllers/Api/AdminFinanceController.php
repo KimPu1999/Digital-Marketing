@@ -182,7 +182,18 @@ class AdminFinanceController extends Controller
 
     public function quotations(Request $request)
     {
-        return response()->json(['data' => CrmQuotation::with(['client', 'company', 'items'])->latest()->paginate($this->perPage($request))]);
+        $query = CrmQuotation::with(['client', 'company', 'items', 'creator'])->latest();
+        $query->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')->toString()));
+        $query->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())));
+        $query->when($request->filled('client_id'), fn ($builder) => $builder->where('client_id', $request->integer('client_id')));
+        $query->when($request->filled('from'), fn ($builder) => $builder->whereDate('issue_date', '>=', $request->date('from')));
+        $query->when($request->filled('to'), fn ($builder) => $builder->whereDate('issue_date', '<=', $request->date('to')));
+        $query->when($request->filled('search'), fn ($builder) => $builder->where(function ($nested) use ($request): void {
+            $term = '%'.$request->string('search')->toString().'%';
+            $nested->where('number', 'like', $term)->orWhereHas('client', fn ($client) => $client->where('full_name', 'like', $term));
+        }));
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
 
     public function storeQuotation(Request $request)
@@ -196,6 +207,10 @@ class AdminFinanceController extends Controller
         }
         $discount = $this->money->normalize((string) ($data['discount'] ?? 0));
         $tax = $this->money->normalize((string) ($data['tax_amount'] ?? 0));
+        if ($this->money->compare($discount, $this->money->add($subtotal, $tax)) > 0) {
+            throw ValidationException::withMessages(['discount' => 'Quotation discount cannot exceed the subtotal plus tax.']);
+        }
+        $data['currency'] = strtoupper($data['currency']);
         $total = $this->money->subtract($this->money->add($subtotal, $tax), $discount);
         $quote = DB::transaction(function () use ($request, $data, $items, $subtotal, $discount, $tax, $total): CrmQuotation {
             $quote = CrmQuotation::create($data + ['number' => 'QT-'.now()->format('Ymd').'-'.strtoupper(Str::random(6)), 'created_by' => $request->user()->id, 'issue_date' => now()->toDateString(), 'valid_until' => $data['expiry_date'] ?? null, 'subtotal' => $subtotal, 'discount' => $discount, 'tax_amount' => $tax, 'total' => $total, 'status' => 'draft']);
@@ -234,7 +249,12 @@ class AdminFinanceController extends Controller
 
     public function contracts(Request $request)
     {
-        return response()->json(['data' => FinanceContract::latest()->paginate($this->perPage($request))]);
+        $query = FinanceContract::latest();
+        $query->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')->toString()));
+        $query->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())));
+        $query->when($request->filled('client_id'), fn ($builder) => $builder->where('client_id', $request->integer('client_id')));
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
 
     public function storeContract(Request $request)
@@ -247,7 +267,13 @@ class AdminFinanceController extends Controller
 
     public function orders(Request $request)
     {
-        return response()->json(['data' => DB::table('finance_orders')->latest()->paginate($this->perPage($request))]);
+        $query = DB::table('finance_orders')->latest();
+        $query->when($request->filled('payment_status'), fn ($builder) => $builder->where('payment_status', $request->string('payment_status')->toString()));
+        $query->when($request->filled('fulfillment_status'), fn ($builder) => $builder->where('fulfillment_status', $request->string('fulfillment_status')->toString()));
+        $query->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())));
+        $query->when($request->filled('client_id'), fn ($builder) => $builder->where('client_id', $request->integer('client_id')));
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
 
     public function storeOrder(Request $request)
@@ -258,6 +284,10 @@ class AdminFinanceController extends Controller
         $subtotal = '0';
         foreach ($items as $item) {
             $subtotal = $this->money->add($subtotal, $this->money->multiply((string) $item['quantity'], (string) $item['unit_price']));
+        }
+        $existingOrder = ! empty($data['quotation_id']) ? DB::table('finance_orders')->where('quotation_id', $data['quotation_id'])->first() : null;
+        if ($existingOrder) {
+            return response()->json(['data' => $existingOrder]);
         }
         $order = DB::transaction(function () use ($request, $data, $items, $subtotal) {
             $order = DB::table('finance_orders')->insertGetId($data + ['number' => 'ORD-'.now()->format('Ymd').'-'.strtoupper(Str::random(6)), 'subtotal' => $subtotal, 'total' => $subtotal, 'ordered_at' => now()->toDateString(), 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
@@ -273,7 +303,15 @@ class AdminFinanceController extends Controller
 
     public function invoices(Request $request)
     {
-        return response()->json(['data' => FinanceInvoice::with('items')->latest()->paginate($this->perPage($request))]);
+        $query = FinanceInvoice::with('items')->latest();
+        $query->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')->toString()));
+        $query->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())));
+        $query->when($request->filled('client_id'), fn ($builder) => $builder->where('client_id', $request->integer('client_id')));
+        $query->when($request->filled('from'), fn ($builder) => $builder->whereDate('issue_date', '>=', $request->date('from')));
+        $query->when($request->filled('to'), fn ($builder) => $builder->whereDate('issue_date', '<=', $request->date('to')));
+        $query->when($request->filled('search'), fn ($builder) => $builder->where('number', 'like', '%'.$request->string('search')->toString().'%'));
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
 
     public function storeInvoice(Request $request)
