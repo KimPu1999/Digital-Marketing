@@ -10,7 +10,7 @@ type SetupData = { progress: { completed: number; total: number; percentage: num
 const empty: SetupData = { progress: { completed: 0, total: 0, percentage: 0 }, steps: [], permissions: {}, role_guidance: [], registration: null, boundaries: { completion_source: "", demo_data: "", payments: "" } };
 
 export function GettingStartedPage() {
-  const setup = useAdminRequest<SetupData>("/getting-started", empty);
+  const setup = useAdminRequest<SetupData>("/admin/getting-started", empty);
   const data = setup.data;
   const remaining = data.steps.filter((step) => !step.complete);
 
