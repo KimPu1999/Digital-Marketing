@@ -526,8 +526,17 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/settings', [AdminFinanceController::class, 'settings'])->middleware('permission:finance.settings.manage');
         Route::put('/settings/{key}', [AdminFinanceController::class, 'updateSetting'])->middleware('permission:finance.settings.manage');
         Route::get('/banking/accounts', [AdminFinanceController::class, 'bankAccounts'])->middleware('permission:finance.banking.read');
+        Route::get('/banking/institutions', [AdminFinanceController::class, 'bankInstitutions'])->middleware('permission:finance.banking.read');
+        Route::post('/banking/institutions', [AdminFinanceController::class, 'storeBankInstitution'])->middleware('permission:finance.banking.manage');
         Route::post('/banking/accounts', [AdminFinanceController::class, 'storeBankAccount'])->middleware('permission:finance.banking.manage');
+        Route::get('/banking/accounts/{id}', [AdminFinanceController::class, 'bankAccount'])->middleware('permission:finance.banking.read')->whereNumber('id');
+        Route::patch('/banking/accounts/{id}', [AdminFinanceController::class, 'updateBankAccount'])->middleware('permission:finance.banking.manage')->whereNumber('id');
+        Route::post('/banking/accounts/{id}/verify', [AdminFinanceController::class, 'verifyBankAccount'])->middleware('permission:finance.banking.manage')->whereNumber('id');
+        Route::get('/banking/accounts/{id}/transactions', [AdminFinanceController::class, 'bankTransactions'])->middleware('permission:finance.banking.read')->whereNumber('id');
+        Route::post('/banking/accounts/{id}/transactions', [AdminFinanceController::class, 'storeBankTransaction'])->middleware('permission:finance.banking.manage')->whereNumber('id');
         Route::post('/banking/accounts/{id}/status', [AdminFinanceController::class, 'updateBankAccountStatus'])->middleware('permission:finance.banking.manage')->whereNumber('id');
+        Route::get('/banking/reconciliations', [AdminFinanceController::class, 'bankReconciliations'])->middleware('permission:finance.banking.read');
+        Route::get('/banking/transfers', [AdminFinanceController::class, 'internalTransfers'])->middleware('permission:finance.banking.read');
         Route::get('/revenue/overview', [AdminFinanceController::class, 'revenueOverview'])->middleware('permission:finance.revenue.read');
         Route::get('/revenue-overview', [AdminFinanceController::class, 'revenueOverview'])->middleware('permission:finance.revenue.read');
         Route::get('/planning/overview', [AdminFinanceController::class, 'planningOverview'])->middleware('permission:finance.planning.read');

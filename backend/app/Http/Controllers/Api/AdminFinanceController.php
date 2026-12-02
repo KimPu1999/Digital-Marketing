@@ -33,6 +33,11 @@ use App\Models\FinanceTaxTransaction;
 use App\Models\FinanceTransaction;
 use App\Models\FinanceVendor;
 use App\Models\FinanceBankAccount;
+use App\Models\FinanceBankInstitution;
+use App\Models\FinanceBankTransaction;
+use App\Models\FinanceBankStatementImport;
+use App\Models\FinanceBankReconciliation;
+use App\Models\FinanceInternalTransfer;
 use App\Models\Package;
 use App\Models\Service;
 use App\Services\FinanceInvoiceService;
@@ -699,8 +704,67 @@ class AdminFinanceController extends Controller
 
     public function bankAccounts(Request $request)
     {
-        $query = FinanceBankAccount::query()->where('status', '!=', 'archived')->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())))->when($request->filled('search'), fn ($builder) => $builder->where(fn ($nested) => $nested->where('display_name', 'like', '%'.$request->string('search')->toString().'%')->orWhere('reference', 'like', '%'.$request->string('search')->toString().'%')));
-        return response()->json(['data' => $query->latest()->paginate($this->perPage($request))]);
+        $query = FinanceBankAccount::query()->where('status', '!=', 'archived')->when($request->filled('currency'), fn ($builder) => $builder->where('currency', strtoupper($request->string('currency')->toString())))->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')->toString()))->when($request->filled('search'), fn ($builder) => $builder->where(fn ($nested) => $nested->where('display_name', 'like', '%'.$request->string('search')->toString().'%')->orWhere('reference', 'like', '%'.$request->string('search')->toString().'%')->orWhere('bank_name', 'like', '%'.$request->string('search')->toString().'%')));
+        $accounts = $query->latest()->paginate($this->perPage($request));
+        $transactionTotals = FinanceBankTransaction::query()->select('currency', 'direction', DB::raw('SUM(amount) as total'))->groupBy('currency', 'direction')->get()->groupBy('currency')->map(fn ($rows) => $rows->mapWithKeys(fn ($row) => [$row->direction => (string) $row->total]));
+        return response()->json(['data' => $accounts, 'kpis' => ['active_accounts' => (clone $query)->where('status', 'active')->count(), 'verified_accounts' => (clone $query)->where('verification_status', 'verified')->count(), 'unmatched_transactions' => FinanceBankTransaction::where('reconciliation_status', 'unmatched')->count(), 'accounts_requiring_reconciliation' => (clone $query)->where(function ($q) { $q->whereNull('last_statement_date')->orWhere('last_statement_date', '<', now()->subMonth()->toDateString()); })->count()], 'transaction_totals_by_currency' => $transactionTotals, 'definitions' => ['book_balance' => 'Unavailable until posted accounting activity is linked to this bank account.', 'statement_balance' => 'Unavailable until a verified bank statement is imported.', 'available_balance' => 'Unavailable: no official bank synchronization is enabled.']]);
+    }
+
+    public function bankAccount(Request $request, int $id)
+    {
+        $account = FinanceBankAccount::findOrFail($id);
+        return response()->json(['data' => $account, 'balances' => ['book' => null, 'statement' => null, 'available' => null, 'restricted' => $account->is_restricted ? $account->opening_balance : '0.00', 'freshness' => ['source' => 'manual registry', 'as_of' => $account->last_statement_date?->toDateString()]], 'transactions' => FinanceBankTransaction::where('bank_account_id', $account->id)->latest('transaction_date')->paginate($this->perPage($request)), 'reconciliations' => FinanceBankReconciliation::where('bank_account_id', $account->id)->latest('period_end')->limit(12)->get()]);
+    }
+
+    public function bankInstitutions()
+    {
+        return response()->json(['data' => FinanceBankInstitution::where('status', 'active')->orderBy('name')->get()]);
+    }
+
+    public function storeBankInstitution(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string|max:160', 'short_name' => 'nullable|string|max:80', 'country' => 'nullable|string|size:2', 'institution_code' => 'nullable|string|max:80', 'swift_bic' => 'nullable|string|max:40', 'supported_account_types' => 'nullable|array']);
+        return response()->json(['data' => FinanceBankInstitution::create($data + ['status' => 'active'])], 201);
+    }
+
+    public function updateBankAccount(Request $request, int $id)
+    {
+        $account = FinanceBankAccount::findOrFail($id);
+        $data = $request->validate(['bank_name' => 'sometimes|string|max:160', 'display_name' => 'sometimes|string|max:160', 'account_holder' => 'nullable|string|max:160', 'account_type' => 'sometimes|in:operating,savings,reserve,foreign_currency,restricted,other', 'country' => 'nullable|string|size:2', 'branch_name' => 'nullable|string|max:160', 'description' => 'nullable|string|max:5000', 'is_restricted' => 'boolean']);
+        if (array_key_exists('account_number', $request->all())) throw ValidationException::withMessages(['account_number' => 'Verified payment destinations require a new reviewed configuration version.']);
+        $account->fill($data)->save();
+        return response()->json(['data' => $account->refresh()]);
+    }
+
+    public function verifyBankAccount(Request $request, int $id)
+    {
+        $data = $request->validate(['evidence_reference' => 'required|string|max:160']);
+        $account = FinanceBankAccount::findOrFail($id); $account->forceFill(['verification_status' => 'verified', 'last_verified_at' => now(), 'verification_reference' => $data['evidence_reference']])->save();
+        return response()->json(['data' => $account->refresh(), 'message' => 'Account marked verified against the supplied evidence reference.']);
+    }
+
+    public function bankTransactions(Request $request, int $id)
+    {
+        FinanceBankAccount::findOrFail($id);
+        $data = $request->validate(['direction' => 'nullable|in:incoming,outgoing', 'reconciliation_status' => 'nullable|in:matched,unmatched,partial,review_required', 'per_page' => 'nullable|integer|min:1|max:100']);
+        return response()->json(['data' => FinanceBankTransaction::where('bank_account_id', $id)->when(isset($data['direction']), fn ($q) => $q->where('direction', $data['direction']))->when(isset($data['reconciliation_status']), fn ($q) => $q->where('reconciliation_status', $data['reconciliation_status']))->latest('transaction_date')->paginate($data['per_page'] ?? 25)]);
+    }
+
+    public function storeBankTransaction(Request $request, int $id)
+    {
+        FinanceBankAccount::findOrFail($id);
+        $data = $request->validate(['transaction_identifier' => 'required|string|max:160', 'transaction_date' => 'required|date', 'value_date' => 'nullable|date', 'description' => 'nullable|string|max:5000', 'currency' => 'required|string|size:3', 'amount' => 'required|numeric|gt:0', 'direction' => 'required|in:incoming,outgoing', 'transaction_type' => 'required|in:customer_collection,supplier_settlement,deposit,withdrawal,internal_transfer,bank_charge,interest,refund,payroll,tax,adjustment,other', 'source_reference' => 'nullable|string|max:160']);
+        return response()->json(['data' => FinanceBankTransaction::firstOrCreate(['bank_account_id' => $id, 'transaction_identifier' => $data['transaction_identifier']], $data + ['bank_account_id' => $id])], 201);
+    }
+
+    public function bankReconciliations(Request $request)
+    {
+        return response()->json(['data' => FinanceBankReconciliation::latest('period_end')->paginate($this->perPage($request))]);
+    }
+
+    public function internalTransfers(Request $request)
+    {
+        return response()->json(['data' => FinanceInternalTransfer::latest()->paginate($this->perPage($request))]);
     }
 
     public function revenueOverview(Request $request)
