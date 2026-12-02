@@ -6,6 +6,7 @@ import { BarChart3, ExternalLink, Link2, Plus, RefreshCw, ShieldAlert, X } from 
 import { adminGet, adminMutate } from "@/lib/admin-api";
 import { AdminPageLayout, EmptyState, ErrorState, LoadingSkeleton, StatCard, StatusIndicator, TableToolbar, adminControlClass } from "@/components/admin-ui";
 import { AutomationBuilder } from "@/components/automation-builder";
+import { AdvertisingCenter } from "@/components/advertising-center";
 
 type MetricValue = number | null;
 type MarketingDashboard = { counts: Record<string, number>; metrics: Record<string, MetricValue>; by_channel: { channel: string; impressions: number; clicks: number; conversions: number; spend: number }[]; by_status: { status: string; total: number }[]; data_sources: string[]; last_synchronized_at?: string | null };
@@ -23,7 +24,7 @@ function money(value: unknown, currency = "USD") { return value === null || valu
 
 function WorkspaceTabs({ current }: { current: string }) { return <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-1">{views.map(([key, label]) => <Link key={key} href={key === "overview" ? "/admin/marketing" : `/admin/marketing/${key}`} className={`whitespace-nowrap rounded-t-lg px-3 py-2 text-xs font-extrabold ${current === key ? "border-b-2 border-emerald-600 text-emerald-700" : "text-slate-500 hover:text-slate-900"}`}>{label}</Link>)}</div>; }
 
-export function MarketingWorkspace({ view = "overview" }: { view?: string }) { return <AdminPageLayout><WorkspaceTabs current={view} /><div className="mt-5">{view === "overview" ? <MarketingOverview /> : view === "campaigns" ? <CampaignsView /> : view === "calendar" ? <ContentCalendarView /> : view === "seo" ? <SeoView /> : view === "social" ? <SocialView /> : view === "content" ? <ContentView /> : view === "email" ? <EmailView /> : view === "automation" ? <AutomationView /> : view === "integrations" ? <IntegrationsView /> : view === "reports" ? <ReportsView /> : view === "settings" ? <MarketingSettingsView /> : unsupported.has(view) ? <ConnectionRequired title={views.find(([key]) => key === view)?.[1] ?? "Marketing provider"} /> : <ConnectionRequired title="Marketing settings" local />}</div></AdminPageLayout>; }
+export function MarketingWorkspace({ view = "overview" }: { view?: string }) { return <AdminPageLayout><WorkspaceTabs current={view} /><div className="mt-5">{view === "overview" ? <MarketingOverview /> : view === "campaigns" ? <CampaignsView /> : view === "calendar" ? <ContentCalendarView /> : view === "seo" ? <SeoView /> : view === "social" ? <SocialView /> : view === "content" ? <ContentView /> : view === "email" ? <EmailView /> : view === "automation" ? <AutomationView /> : view === "advertising" ? <AdvertisingCenter /> : view === "integrations" ? <IntegrationsView /> : view === "reports" ? <ReportsView /> : view === "settings" ? <MarketingSettingsView /> : unsupported.has(view) ? <ConnectionRequired title={views.find(([key]) => key === view)?.[1] ?? "Marketing provider"} /> : <ConnectionRequired title="Marketing settings" local />}</div></AdminPageLayout>; }
 
 function MarketingOverview() {
   const [data, setData] = useState<MarketingDashboard | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [revision, setRevision] = useState(0);
