@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { services as previewServices, packages as previewPackages, projects as previewProjects, posts as previewPosts, faqs as previewFaqs, type Package, type Post, type Project, type Service } from "@/lib/content";
+import { BarChart3, Brush, Code2, Film, Mail, Megaphone, Search, Share2 } from "lucide-react";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api").replace(/\/$/, "");
 
@@ -26,12 +27,13 @@ function usePublicItem<Remote, Local>(path: string, fallback: Local, normalize: 
   return state;
 }
 
-type RemoteService = Partial<Service> & { short_title?: string; long_description?: string; related_service_slugs?: string[] };
+type RemoteService = Partial<Service> & { icon?: string | null; short_title?: string; long_description?: string; related_service_slugs?: string[] };
 type RemotePackage = Partial<Package> & { price_label?: string; features?: string[] };
 type RemoteProject = Partial<Project> & { result?: string; result_summary?: string; client_label?: string };
 type RemotePost = Partial<Post> & { reading_time?: number; published_at?: string; category?: { name?: string } };
 
-const normalizeService = (remote: RemoteService): Service => { const preview = previewServices.find((item) => item.slug === remote.slug) ?? previewServices[0]; return { ...preview, ...remote, shortTitle: remote.short_title ?? remote.shortTitle ?? preview.shortTitle, longDescription: remote.description ?? preview.longDescription, related: remote.related_service_slugs ?? preview.related, benefits: remote.benefits ?? preview.benefits, deliverables: remote.deliverables ?? preview.deliverables, process: remote.process ?? preview.process, faqs: remote.faqs ?? preview.faqs }; };
+const serviceIcons: Record<string, Service["icon"]> = { bar_chart: BarChart3, bar_chart_3: BarChart3, brush: Brush, code: Code2, code_2: Code2, film: Film, mail: Mail, megaphone: Megaphone, search: Search, share_2: Share2, share: Share2 };
+const normalizeService = (remote: RemoteService): Service => { const preview = previewServices.find((item) => item.slug === remote.slug) ?? previewServices[0]; const iconKey = typeof remote.icon === "string" ? remote.icon.toLowerCase().replaceAll("-", "_") : ""; return { ...preview, ...remote, icon: serviceIcons[iconKey] ?? preview.icon, shortTitle: remote.short_title ?? remote.shortTitle ?? preview.shortTitle, longDescription: remote.description ?? preview.longDescription, related: remote.related_service_slugs ?? preview.related, benefits: remote.benefits ?? preview.benefits, deliverables: remote.deliverables ?? preview.deliverables, process: remote.process ?? preview.process, faqs: remote.faqs ?? preview.faqs }; };
 const normalizePackage = (remote: RemotePackage): Package => { const preview = previewPackages.find((item) => item.name === remote.name) ?? previewPackages[0]; return { ...preview, ...remote, priceNote: remote.price_label ?? remote.priceNote ?? preview.priceNote, features: remote.features ?? preview.features }; };
 const normalizeProject = (remote: RemoteProject): Project => { const preview = previewProjects.find((item) => item.slug === remote.slug) ?? previewProjects[0]; return { ...preview, ...remote, clientLabel: remote.client_label ?? remote.clientLabel ?? preview.clientLabel, result: remote.result ?? remote.result_summary ?? preview.result }; };
 const normalizePost = (remote: RemotePost): Post => { const preview = previewPosts.find((item) => item.slug === remote.slug) ?? previewPosts[0]; return { ...preview, ...remote, category: remote.category?.name ?? remote.category ?? preview.category, readingTime: typeof remote.reading_time === "number" ? remote.reading_time + " min read" : remote.readingTime ?? preview.readingTime, date: remote.published_at ?? remote.date ?? preview.date }; };
