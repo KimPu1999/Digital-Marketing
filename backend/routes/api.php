@@ -324,7 +324,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/import/{resource}/preview', [AdminCrmOperationsController::class, 'previewImport'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|leads|deals');
         Route::post('/attachments', [AdminCrmOperationsController::class, 'upload'])->middleware('permission:crm.manage');
         Route::get('/attachments/{id}', [AdminCrmOperationsController::class, 'download']);
+        Route::get('/clients/{id}/membership-accounts', [AdminCrmOperationsController::class, 'membershipAccounts']);
         Route::post('/clients/{id}/link-account', [AdminCrmOperationsController::class, 'linkClient'])->middleware('permission:crm.manage');
+        Route::patch('/clients/{id}/memberships/{userId}', [AdminCrmOperationsController::class, 'updateMembership'])->middleware('permission:crm.manage');
         Route::delete('/{resource}/{id}', [AdminCrmOperationsController::class, 'archive'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts');
         Route::post('/{resource}/{id}/restore', [AdminCrmOperationsController::class, 'restore'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts');
         Route::get('/timeline/{resource}/{id}', [AdminCrmOperationsController::class, 'timeline'])->where('resource', 'clients|companies|contacts|leads|deals');

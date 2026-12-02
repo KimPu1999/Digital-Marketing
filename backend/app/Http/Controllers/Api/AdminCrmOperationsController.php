@@ -20,6 +20,7 @@ use App\Models\FollowUp;
 use App\Models\Lead;
 use App\Models\LeadScoreRule;
 use App\Models\QuoteRequest;
+use App\Models\User;
 use App\Support\CrmAccessScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -199,6 +200,35 @@ class AdminCrmOperationsController extends Controller
             AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => Client::class, 'auditable_id' => $client->id, 'action' => 'crm.client_account_linked', 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => ['linked_user_id' => $customer->id, 'role' => $data['role'] ?? 'owner']]);
 
             return response()->json(['data' => $client->fresh('user')]);
+        });
+    }
+
+    public function membershipAccounts(Request $request, int $id)
+    {
+        $client = CrmAccessScope::apply(Client::query(), $request->user(), 'clients')->findOrFail($id);
+        $memberships = DB::table('client_memberships as memberships')
+            ->join('users', 'users.id', '=', 'memberships.user_id')
+            ->where('memberships.client_id', $client->id)
+            ->orderBy('memberships.created_at')
+            ->get(['memberships.id', 'memberships.user_id', 'memberships.role', 'memberships.status', 'memberships.verified_at', 'memberships.created_at', 'memberships.updated_at', 'users.name', 'users.email', 'users.status as user_status', 'users.email_verified_at']);
+        $candidates = User::with('roles')->where('status', 'active')->get()->filter(fn (User $user): bool => ! $user->isAdministrator() && ($user->hasRole('customer') || ! $user->roles->count()))->values()->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'email_verified' => (bool) $user->email_verified_at]);
+
+        return response()->json(['data' => ['client' => $client->only(['id', 'identifier', 'full_name', 'status', 'user_id', 'membership_verified_at']), 'memberships' => $memberships, 'candidates' => $candidates]]);
+    }
+
+    public function updateMembership(Request $request, int $id, int $userId)
+    {
+        $data = $request->validate(['status' => ['required', 'in:active,suspended,revoked,pending'], 'role' => ['sometimes', 'in:owner,administrator,billing_contact,marketing_reviewer,project_reviewer,viewer']]);
+
+        return DB::transaction(function () use ($request, $id, $userId, $data) {
+            $client = CrmAccessScope::apply(Client::query(), $request->user(), 'clients')->lockForUpdate()->findOrFail($id);
+            $membership = DB::table('client_memberships')->where(['client_id' => $client->id, 'user_id' => $userId])->lockForUpdate()->first();
+            abort_unless($membership, 404, 'The client membership was not found.');
+            $now = now();
+            DB::table('client_memberships')->where('id', $membership->id)->update(['status' => $data['status'], 'role' => $data['role'] ?? $membership->role, 'verified_at' => $data['status'] === 'active' ? ($membership->verified_at ?? $now) : null, 'updated_at' => $now]);
+            AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => Client::class, 'auditable_id' => $client->id, 'action' => 'crm.client_membership_'.$data['status'], 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => ['member_user_id' => $userId, 'role' => $data['role'] ?? $membership->role]]);
+
+            return response()->json(['data' => DB::table('client_memberships as memberships')->join('users', 'users.id', '=', 'memberships.user_id')->where('memberships.id', $membership->id)->first(['memberships.*', 'users.name', 'users.email', 'users.status as user_status', 'users.email_verified_at'])]);
         });
     }
 
