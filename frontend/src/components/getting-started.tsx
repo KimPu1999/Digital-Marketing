@@ -10,8 +10,8 @@ type SetupData = { progress: { completed: number; total: number; percentage: num
 const empty: SetupData = { progress: { completed: 0, total: 0, percentage: 0 }, steps: [], permissions: {}, role_guidance: [], registration: null, boundaries: { completion_source: "", demo_data: "", payments: "" } };
 
 export function GettingStartedPage() {
-  const setup = useAdminRequest<SetupData>("/admin/getting-started", empty);
-  const data = setup.data;
+  const setup = useAdminRequest<{ data: SetupData }>("/admin/getting-started", { data: empty });
+  const data = setup.data.data ?? empty;
   const remaining = data.steps.filter((step) => !step.complete);
 
   return <main className="mx-auto max-w-7xl px-5 py-7 sm:px-8">

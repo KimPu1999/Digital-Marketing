@@ -292,7 +292,12 @@ class ClientPortalController extends Controller
 
     public function tickets(Request $request)
     {
-        return response()->json(['data' => DB::table('support_tickets')->whereIn('client_id', $this->clientIds($request))->latest()->paginate($this->perPage($request))]);
+        $clientIds = $this->clientIds($request);
+
+        return response()->json([
+            'data' => DB::table('support_tickets')->whereIn('client_id', $clientIds)->latest()->paginate($this->perPage($request)),
+            'membership' => $this->membershipSummary($request->user(), $clientIds),
+        ]);
     }
 
     public function createTicket(Request $request)
