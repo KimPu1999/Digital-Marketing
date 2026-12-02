@@ -62,6 +62,24 @@ class PhaseNineClientPortalTest extends TestCase
         $this->assertSame(1, DB::table('support_tickets')->where('client_id', $client->id)->count());
     }
 
+    public function test_support_response_keeps_membership_organizations_and_ticket_paginator_at_top_level(): void
+    {
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $first = Client::create(['identifier' => 'CLI-RESP01', 'full_name' => 'Response client one', 'status' => 'active']);
+        $second = Client::create(['identifier' => 'CLI-RESP02', 'full_name' => 'Response client two', 'status' => 'active']);
+        DB::table('client_memberships')->insert([
+            ['client_id' => $first->id, 'user_id' => $customer->id, 'role' => 'viewer', 'status' => 'active', 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+            ['client_id' => $second->id, 'user_id' => $customer->id, 'role' => 'viewer', 'status' => 'active', 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/support-tickets')
+            ->assertOk()
+            ->assertJsonPath('membership.has_membership', true)
+            ->assertJsonCount(2, 'organizations')
+            ->assertJsonStructure(['data' => ['data', 'current_page'], 'membership' => ['has_membership', 'client_count', 'email_verified'], 'organizations']);
+    }
+
     public function test_customer_without_membership_cannot_create_a_support_ticket(): void
     {
         $customer = User::factory()->create();
