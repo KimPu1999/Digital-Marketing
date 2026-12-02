@@ -1,0 +1,60 @@
+{
+  "repository_revision": "29de7d6",
+  "verification_timestamp": "2026-12-02",
+  "environment": {
+    "backend": "Laravel 13.17 / PHP 8.5.6 / SQLite local",
+    "frontend": "Next.js 16.4.3 / React 19.3.0 / Node 22.22.3",
+    "cache": "database local; Redis unverified",
+    "queue": "database local; supervised Redis deployment configured but unverified"
+  },
+  "verification_status": "development_verification_incomplete",
+  "test_results": {
+    "focused_backend": {
+      "command": "php artisan test --filter='Finance.*|Tenant.*Phase.*|ClientPortalProjectVisibilityTest'",
+      "exit_code": 0,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "assertions": 310
+    },
+    "frontend_lint_typescript": {
+      "command": "npm run lint && npx tsc --noEmit",
+      "exit_code": 0,
+      "passed": null,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser_e2e": {
+      "status": "unavailable",
+      "exit_code": null
+    },
+    "remote_ci": {
+      "status": "not_run",
+      "exit_code": null
+    }
+  },
+  "migration_results": {
+    "pending_local_migrations_applied": true,
+    "authorization_sync_migration_added": true,
+    "destructive_reset_used": false
+  },
+  "security_findings": [
+    {
+      "severity": "P1",
+      "finding": "New workspace permission was absent from an existing database after migration",
+      "status": "remediated",
+      "evidence": "Phase 10 authorization sync migration and deployment release step"
+    }
+  ],
+  "performance": {
+    "measurements": "unavailable",
+    "targets": "not evaluated",
+    "browser_evidence": []
+  },
+  "accounting_reconciliation": {
+    "status": "not_run",
+    "reason": "Requires isolated staging data and approved accounting scope"
+  },
+  "production_authorization": "not_authorized",
+  "go_no_go": "ready_for_staging_verification_only"
+}

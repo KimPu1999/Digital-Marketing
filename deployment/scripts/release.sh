@@ -8,6 +8,7 @@ compose_file="${COMPOSE_FILE:-deployment/compose/compose.production.yml}"
 docker compose -f "$compose_file" config >/dev/null
 docker compose -f "$compose_file" pull
 docker compose -f "$compose_file" run --rm backend php artisan migrate --force
+docker compose -f "$compose_file" run --rm backend php artisan auth:sync-permissions
 docker compose -f "$compose_file" up -d --remove-orphans
 SMOKE_BASE_URL="${SMOKE_BASE_URL:?set SMOKE_BASE_URL}" ./deployment/scripts/smoke-test.sh
 printf 'Release %s applied only after explicit approval. Verify monitoring and rollback evidence.\n' "$release"
