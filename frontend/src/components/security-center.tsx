@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { adminMutate, useAdminRequest } from "@/lib/admin-api";
+import { formatUiValue } from "@/components/ui-value";
 
 type MetricKey = "users" | "active_administrators" | "active_customers" | "verified_users" | "unverified_users" | "mfa_enabled" | "active_sessions" | "failed_logins_24h" | "suspicious_events_24h" | "blocked_unauthorized_24h" | "open_alerts" | "open_incidents" | "open_vulnerabilities";
 type Dashboard = { data: { metrics: Record<MetricKey, number>; latest_backup: Record<string, unknown> | null; latest_restore_verification: Record<string, unknown> | null; integration_credentials: { configured: number; connected: number; attention_required: number }; score: null } };
@@ -37,7 +38,7 @@ const sections: Record<string, { label: string; path?: string; permission: strin
   "file-security": { label: "File security", permission: "security.dashboard.view" },
 };
 
-function display(value: unknown): string { if (value === null || value === undefined || value === "") return "—"; if (typeof value === "object") return JSON.stringify(value); return String(value); }
+function display(value: unknown): string { return formatUiValue(value); }
 
 export function SecurityCenter({ section = "overview" }: { section?: string }) {
   const config = sections[section] ?? sections.overview;

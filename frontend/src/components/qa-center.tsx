@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminRequest } from "@/lib/admin-api";
+import { formatUiValue } from "@/components/ui-value";
 
 type Check = { key: string; label: string; status: "passed" | "failed" | "not_recorded"; evidence?: Record<string, unknown> };
 type ArtifactSummary = { status: "recorded" | "not_recorded"; count: number };
@@ -25,7 +26,7 @@ function statusStyle(status: string) {
 
 function display(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
-  return typeof value === "object" ? JSON.stringify(value) : String(value);
+  return formatUiValue(value);
 }
 
 export function QaCenter() {

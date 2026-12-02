@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { adminGet, adminMutate, adminStream } from "@/lib/admin-api";
+import { formatUiValue } from "@/components/ui-value";
 
 type Tab = "overview" | "assistant" | "content" | "knowledge" | "approvals" | "providers" | "usage";
 type Row = Record<string, unknown>;
@@ -10,7 +11,7 @@ type Dashboard = { requests: number; successful_requests: number; failed_request
 const fallback: Dashboard = { requests: 0, successful_requests: 0, failed_requests: 0, input_tokens: 0, output_tokens: 0, estimated_cost: 0, average_duration_ms: 0, active_conversations: 0, knowledge_documents: 0, pending_approvals: 0, providers: [] };
 const tabs: Array<[Tab, string]> = [["overview", "Overview"], ["assistant", "Assistant"], ["content", "Content studio"], ["knowledge", "Knowledge"], ["approvals", "Approvals"], ["providers", "Providers"], ["usage", "Usage"]];
 
-function value(row: Row | undefined, key: string, fallbackValue = "—") { const item = row?.[key]; return item === null || item === undefined || item === "" ? fallbackValue : typeof item === "object" ? JSON.stringify(item) : String(item); }
+function value(row: Row | undefined, key: string, fallbackValue = "—") { const item = row?.[key]; return item === null || item === undefined || item === "" ? fallbackValue : formatUiValue(item); }
 function rows(payload: unknown): Row[] { if (!payload || typeof payload !== "object") return []; const data = (payload as { data?: unknown }).data; return Array.isArray(data) ? data.filter((row): row is Row => Boolean(row) && typeof row === "object") : []; }
 function dataObject(payload: unknown): Row { if (!payload || typeof payload !== "object") return {}; const data = (payload as { data?: unknown }).data; return data && typeof data === "object" && !Array.isArray(data) ? data as Row : {}; }
 

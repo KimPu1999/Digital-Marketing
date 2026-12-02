@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminRequest } from "@/lib/admin-api";
+import { UiValue } from "@/components/ui-value";
 
 const paths: Record<string, string> = {
   growth: "/admin/growth/overview",
@@ -27,7 +28,7 @@ export function GrowthCenter({ area }: Props) {
           {(entries as unknown[]).map((item, index) => {
             const value = Array.isArray(item) ? item[1] : item;
             const label = Array.isArray(item) ? item[0] : `Record ${index + 1}`;
-            return <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-slate-400">{String(label)}</p><pre className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">{JSON.stringify(value, null, 2)}</pre></article>;
+            return <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-slate-400">{String(label)}</p><p className="mt-3 break-words text-sm text-slate-700"><UiValue value={value} /></p></article>;
           })}
           {!entries.length && <article className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No records have been measured or configured yet.</article>}
         </section>
