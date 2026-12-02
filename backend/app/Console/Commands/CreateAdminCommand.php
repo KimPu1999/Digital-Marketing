@@ -24,10 +24,10 @@ class CreateAdminCommand extends Command
             $this->error('An account with this email already exists. No credentials were changed.');
             return self::FAILURE;
         }
-        $password = $this->secret('Password (minimum 12 characters)');
+        $password = $this->secret('Password (8 to 12 characters)');
         $confirmation = $this->secret('Confirm password');
-        if (! is_string($password) || strlen($password) < 12 || $password !== $confirmation) {
-            $this->error('Passwords must match and contain at least 12 characters.');
+        if (! is_string($password) || strlen($password) < 8 || strlen($password) > 12 || $password !== $confirmation) {
+            $this->error('Passwords must match and contain 8 to 12 characters.');
             return self::FAILURE;
         }
         $role = Role::where('slug', 'super-admin')->first();

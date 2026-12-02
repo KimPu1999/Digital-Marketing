@@ -23,7 +23,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const status = response.status;
-    const message = status === 401 ? "The email or password is incorrect." : status === 403 ? "This account is not allowed to sign in." : status === 419 ? "The security token expired. Refresh the page and try again." : status === 422 ? payload.message ?? "Please check the submitted fields." : status >= 500 ? "The authentication service encountered a server error." : payload.message ?? `Request failed with ${status}.`;
+    const message = status === 401 ? "The email or password is incorrect." : status === 403 ? payload.message ?? "This account is not allowed to sign in." : status === 419 ? "The security token expired. Refresh the page and try again." : status === 422 ? payload.message ?? "Please check the submitted fields." : status >= 500 ? "The authentication service encountered a server error." : payload.message ?? `Request failed with ${status}.`;
     throw new Error(message);
   }
   return payload as T;

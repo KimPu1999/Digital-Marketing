@@ -27,10 +27,10 @@ class CreateSuperAdmin extends Command
             return self::FAILURE;
         }
         $name = trim((string) ($this->option('name') ?: $this->ask('Display name')));
-        $password = (string) $this->secret('Password (minimum 12 characters)');
+        $password = (string) $this->secret('Password (8 to 12 characters)');
         $confirmation = (string) $this->secret('Confirm password');
-        if (strlen($password) < 12 || $password !== $confirmation) {
-            $this->error('The password must be at least 12 characters and both entries must match.');
+        if (strlen($password) < 8 || strlen($password) > 12 || $password !== $confirmation) {
+            $this->error('The password must be 8 to 12 characters and both entries must match.');
 
             return self::FAILURE;
         }

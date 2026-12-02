@@ -20,7 +20,7 @@ class AdminUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
-            'password' => [$userId ? 'nullable' : 'required', 'string', 'min:12', 'confirmed'],
+            'password' => [$userId ? 'nullable' : 'required', 'string', 'min:8', 'max:12', 'confirmed'],
             'role_ids' => ['required', 'array', 'min:1'],
             'role_ids.*' => ['integer', 'distinct', 'exists:roles,id'],
             'status' => ['sometimes', Rule::in(['active', 'suspended', 'archived'])],

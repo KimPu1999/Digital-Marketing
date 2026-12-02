@@ -34,7 +34,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'max:12', 'confirmed'],
             'phone' => ['nullable', 'string', 'max:50'],
             'company_name' => ['nullable', 'string', 'max:255'],
             'terms' => ['accepted'],
@@ -121,7 +121,7 @@ class AuthController extends Controller
 
     public function changePassword(Request $request)
     {
-        $data = $request->validate(['current_password' => ['required', 'current_password:web'], 'password' => ['required', 'string', 'min:12', 'confirmed']]);
+        $data = $request->validate(['current_password' => ['required', 'current_password:web'], 'password' => ['required', 'string', 'min:8', 'max:12', 'confirmed']]);
         $request->user()->forceFill(['password' => $data['password'], 'password_changed_at' => now()])->save();
         $request->session()->regenerate();
         app(SecurityAuditService::class)->event($request, 'password.changed', 'info', $request->user());
@@ -138,7 +138,9 @@ class AuthController extends Controller
             return response()->json(['message' => 'The provided credentials are incorrect.'], 422);
         }
         $user = $request->user()->load('roles.permissions');
-        if (! $user->isActive() || ($administrator ? ! $user->isAdministrator() || ! $user->hasVerifiedEmail() : $user->isAdministrator())) {
+        $inactive = ! $user->isActive();
+        $wrongArea = $administrator ? ! $user->isAdministrator() : $user->isAdministrator();
+        if ($inactive || $wrongArea || ($administrator && ! $user->hasVerifiedEmail())) {
             app(SecurityAuditService::class)->login($request, $user, $credentials['email'], 'denied', 'area_not_authorized');
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
@@ -146,7 +148,15 @@ class AuthController extends Controller
                 $request->session()->regenerateToken();
             }
 
-            return response()->json(['message' => $administrator && ! $user->hasVerifiedEmail() ? 'Verify your administrator email address before signing in.' : 'This account is not authorized for this sign-in area.'], 403);
+            $message = $inactive
+                ? 'This account is inactive. Ask an administrator to activate it before signing in.'
+                : ($administrator && ! $user->hasVerifiedEmail()
+                    ? 'Verify your administrator email address before signing in.'
+                    : ($administrator
+                        ? 'This is a customer account. Sign in through the customer portal.'
+                        : 'This is an administrator account. Sign in through the administrator portal.'));
+
+            return response()->json(['message' => $message], 403);
         }
         if ($request->hasSession()) {
             $request->session()->regenerate();
