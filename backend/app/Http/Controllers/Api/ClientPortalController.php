@@ -293,19 +293,25 @@ class ClientPortalController extends Controller
     public function tickets(Request $request)
     {
         $clientIds = $this->clientIds($request);
+        $organizations = Client::whereIn('id', $clientIds)->get(['id', 'identifier', 'full_name', 'company_id', 'status']);
 
         return response()->json([
             'data' => DB::table('support_tickets')->whereIn('client_id', $clientIds)->latest()->paginate($this->perPage($request)),
             'membership' => $this->membershipSummary($request->user(), $clientIds),
+            'organizations' => $organizations,
         ]);
     }
 
     public function createTicket(Request $request)
     {
-        $data = $request->validate(['subject' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:10000'], 'category' => ['nullable', 'in:general,technical,project,marketing,billing,payment,subscription,account'], 'priority' => ['nullable', 'in:low,normal,high,urgent']]);
-        $clientId = $this->clientIds($request)->first();
+        $data = $request->validate(['subject' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:10000'], 'category' => ['nullable', 'in:general,technical,project,marketing,billing,payment,subscription,account'], 'priority' => ['nullable', 'in:low,normal,high,urgent'], 'client_id' => ['nullable', 'integer']]);
+        $clientIds = $this->clientIds($request);
+        abort_if($clientIds->count() > 1 && ! $request->filled('client_id'), 422, 'Select the client organization for this ticket.');
+        $clientId = $request->filled('client_id') ? $clientIds->first(fn ($id) => (int) $id === (int) $data['client_id']) : $clientIds->first();
+        abort_if($request->filled('client_id') && ! $clientId, 403, 'The selected client organization is not part of your active membership.');
         abort_unless($clientId, 403, 'An active client membership is required before creating a support ticket.');
-        $ticket = DB::table('support_tickets')->insertGetId($data + ['number' => 'TKT-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'client_id' => $clientId, 'user_id' => $request->user()->id, 'status' => 'open', 'category' => $data['category'] ?? 'general', 'priority' => $data['priority'] ?? 'normal', 'created_at' => now(), 'updated_at' => now()]);
+        unset($data['client_id']);
+        $ticket = DB::transaction(fn () => DB::table('support_tickets')->insertGetId($data + ['number' => 'TKT-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'client_id' => $clientId, 'user_id' => $request->user()->id, 'status' => 'open', 'category' => $data['category'] ?? 'general', 'priority' => $data['priority'] ?? 'normal', 'created_at' => now(), 'updated_at' => now()]));
 
         return response()->json(['data' => DB::table('support_tickets')->find($ticket)], 201);
     }

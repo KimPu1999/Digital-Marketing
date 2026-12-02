@@ -62,6 +62,45 @@ class PhaseNineClientPortalTest extends TestCase
         $this->assertSame(1, DB::table('support_tickets')->where('client_id', $client->id)->count());
     }
 
+    public function test_customer_without_membership_cannot_create_a_support_ticket(): void
+    {
+        $customer = User::factory()->create();
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+
+        $this->actingAs($customer, 'sanctum')->postJson('/api/client/support-tickets', ['subject' => 'Blocked', 'description' => 'No membership'])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'An active client membership is required before creating a support ticket.');
+    }
+
+    public function test_revoked_membership_does_not_fall_back_to_legacy_client_link(): void
+    {
+        $customer = User::factory()->create();
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $client = Client::create(['identifier' => 'CLI-REVOKED01', 'full_name' => 'Revoked client', 'user_id' => $customer->id, 'membership_verified_at' => now(), 'status' => 'active']);
+        DB::table('client_memberships')->insert(['client_id' => $client->id, 'user_id' => $customer->id, 'role' => 'viewer', 'status' => 'revoked', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/dashboard')->assertOk()->assertJsonPath('data.membership.has_membership', false);
+        $this->actingAs($customer, 'sanctum')->postJson('/api/client/support-tickets', ['subject' => 'Blocked', 'description' => 'Revoked membership'])
+            ->assertForbidden();
+    }
+
+    public function test_multiple_active_memberships_require_explicit_ticket_organization(): void
+    {
+        $customer = User::factory()->create();
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $first = Client::create(['identifier' => 'CLI-MULTI01', 'full_name' => 'First client', 'status' => 'active']);
+        $second = Client::create(['identifier' => 'CLI-MULTI02', 'full_name' => 'Second client', 'status' => 'active']);
+        DB::table('client_memberships')->insert([
+            ['client_id' => $first->id, 'user_id' => $customer->id, 'role' => 'viewer', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()],
+            ['client_id' => $second->id, 'user_id' => $customer->id, 'role' => 'viewer', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->actingAs($customer, 'sanctum')->postJson('/api/client/support-tickets', ['subject' => 'Choose client', 'description' => 'Organization required'])
+            ->assertUnprocessable();
+        $this->actingAs($customer, 'sanctum')->postJson('/api/client/support-tickets', ['client_id' => $second->id, 'subject' => 'Selected client', 'description' => 'Organization selected'])
+            ->assertCreated()->assertJsonPath('data.client_id', $second->id);
+    }
+
     public function test_agency_can_assign_and_share_a_service_without_exposing_it_to_other_clients(): void
     {
         $admin = User::factory()->create(['email_verified_at' => now()]);

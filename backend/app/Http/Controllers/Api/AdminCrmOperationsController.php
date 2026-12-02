@@ -180,14 +180,26 @@ class AdminCrmOperationsController extends Controller
 
     public function linkClient(Request $request, int $id)
     {
-        $client = Client::findOrFail($id);
         $data = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id'], 'role' => ['nullable', 'in:owner,administrator,billing_contact,marketing_reviewer,project_reviewer,viewer']]);
-        abort_if(Client::where('user_id', $data['user_id'])->where('id', '!=', $client->id)->exists(), 422, 'That account is already linked to another client.');
-        $client->update(['user_id' => $data['user_id'], 'membership_verified_at' => now()]);
-        DB::table('client_memberships')->updateOrInsert(['client_id' => $client->id, 'user_id' => $data['user_id']], ['company_id' => $client->company_id, 'role' => $data['role'] ?? 'owner', 'status' => 'active', 'verified_at' => now(), 'updated_at' => now(), 'created_at' => now()]);
-        AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => Client::class, 'auditable_id' => $client->id, 'action' => 'crm.client_account_linked', 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => ['linked_user_id' => $data['user_id']]]);
 
-        return response()->json(['data' => $client->fresh('user')]);
+        return DB::transaction(function () use ($request, $id, $data) {
+            $client = CrmAccessScope::apply(Client::query(), $request->user(), 'clients')->lockForUpdate()->findOrFail($id);
+            $customer = \App\Models\User::with('roles')->whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
+            // Existing registration can create an active account before role assignment;
+            // allow that neutral account, but never link an administrator account.
+            $eligibleCustomer = $customer->isActive() && ! $customer->isAdministrator() && ($customer->hasRole('customer') || ! $customer->roles->count());
+            abort_unless($eligibleCustomer, 422, 'Only an active customer account can be linked.');
+            abort_unless($client->status === 'active', 422, 'Only an active client organization can be linked.');
+            abort_if($client->user_id && (int) $client->user_id !== (int) $customer->id, 409, 'This client already has a different primary account.');
+            abort_if(Client::where('user_id', $customer->id)->where('id', '!=', $client->id)->exists(), 422, 'That account is already linked to another client.');
+
+            $now = now();
+            $client->update(['user_id' => $customer->id, 'membership_verified_at' => $now]);
+            DB::table('client_memberships')->updateOrInsert(['client_id' => $client->id, 'user_id' => $customer->id], ['company_id' => $client->company_id, 'role' => $data['role'] ?? 'owner', 'status' => 'active', 'verified_at' => $now, 'updated_at' => $now, 'created_at' => $now]);
+            AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => Client::class, 'auditable_id' => $client->id, 'action' => 'crm.client_account_linked', 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => ['linked_user_id' => $customer->id, 'role' => $data['role'] ?? 'owner']]);
+
+            return response()->json(['data' => $client->fresh('user')]);
+        });
     }
 
     public function import(Request $request, string $resource)

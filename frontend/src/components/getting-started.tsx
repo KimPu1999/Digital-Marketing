@@ -11,7 +11,8 @@ const empty: SetupData = { progress: { completed: 0, total: 0, percentage: 0 }, 
 
 export function GettingStartedPage() {
   const setup = useAdminRequest<{ data: SetupData }>("/admin/getting-started", { data: empty });
-  const data = setup.data.data ?? empty;
+  const response = setup.data?.data;
+  const data: SetupData = { ...empty, ...(response ?? {}), progress: { ...empty.progress, ...(response?.progress ?? {}) }, steps: Array.isArray(response?.steps) ? response.steps : [], permissions: response?.permissions && typeof response.permissions === "object" ? response.permissions : {}, role_guidance: Array.isArray(response?.role_guidance) ? response.role_guidance : [], boundaries: { ...empty.boundaries, ...(response?.boundaries ?? {}) } };
   const remaining = data.steps.filter((step) => !step.complete);
 
   return <main className="mx-auto max-w-7xl px-5 py-7 sm:px-8">

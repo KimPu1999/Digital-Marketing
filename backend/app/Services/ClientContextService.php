@@ -15,18 +15,26 @@ final class ClientContextService
     public function resolve(Request $request): array
     {
         $user = $request->user();
-        if (! $user || ! $user->isActive() || $user->isAdministrator()) {
+        if (! $user || ! $user->isActive() || $user->isAdministrator() || ! $user->hasRole('customer')) {
             throw new HttpException(403, 'This account is not authorized for the client portal.');
         }
 
+        $membershipRows = DB::table('client_memberships')
+            ->where('user_id', $user->id)
+            ->get(['client_id', 'status']);
         $membershipIds = DB::table('client_memberships')
             ->where('user_id', $user->id)
             ->where('status', 'active')
+            ->whereIn('client_id', Client::where('status', 'active')->select('id'))
             ->pluck('client_id')
             ->map(fn ($id) => (int) $id);
+        $membershipClientIds = $membershipRows->pluck('client_id')->map(fn ($id) => (int) $id);
         $legacyIds = Client::where('user_id', $user->id)
             ->whereNotNull('membership_verified_at')
             ->where('status', 'active')
+            // A membership row is authoritative, including suspended/revoked rows.
+            // This prevents a legacy clients.user_id link from restoring access.
+            ->whereNotIn('id', $membershipClientIds)
             ->pluck('id')
             ->map(fn ($id) => (int) $id);
         $ids = $membershipIds->merge($legacyIds)->unique()->values();

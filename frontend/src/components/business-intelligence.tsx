@@ -11,6 +11,12 @@ type DashboardData = { filters: { from: string; to: string }; comparison: { from
 type Envelope<T> = { data: T };
 type DashboardRecord = { id: number; name: string; visibility: string; widgets?: { id: number; title: string; metric_key: string }[] };
 type ReportRecord = { id: number; name: string; status: string; visibility: string; configuration: { metrics?: string[] } };
+function asRecord(value: unknown): Record<string, unknown> { return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
+function normalizeDashboard(value: unknown): DashboardData {
+  const source = asRecord(value); const filters = asRecord(source.filters); const comparison = asRecord(source.comparison); const kpis: Record<string, Metric> = {};
+  Object.entries(asRecord(source.kpis)).forEach(([key, value]) => { const metric = asRecord(value); const definition = asRecord(metric.definition); kpis[key] = { value: metric.value as Metric["value"] ?? null, previous: metric.previous as Metric["value"] ?? null, change: typeof metric.change === "number" ? metric.change : null, available: metric.available === true, definition: { name: String(definition.name ?? key), unit: String(definition.unit ?? ""), data_source: String(definition.data_source ?? "") } }; });
+  return { filters: { from: String(filters.from ?? ""), to: String(filters.to ?? "") }, comparison: { from: String(comparison.from ?? ""), to: String(comparison.to ?? "") }, kpis, trends: Array.isArray(source.trends) ? source.trends.filter((item): item is DashboardData["trends"][number] => Boolean(item) && typeof item === "object") : [], availability: asRecord(source.availability) as DashboardData["availability"] };
+}
 
 const metricLabels: Record<string, string> = { confirmed_payments: "Confirmed payments", invoiced_sales: "Invoiced sales", outstanding_receivables: "Outstanding receivables", cash_expenses: "Cash expenses", active_clients: "Active clients", new_clients: "New clients", qualified_leads: "Qualified leads", won_opportunities: "Won opportunities", lead_conversion_rate: "Lead conversion rate", active_projects: "Active projects", completed_projects: "Completed projects", overdue_projects: "Overdue projects", active_campaigns: "Active campaigns", marketing_spend: "Marketing spend", active_subscriptions: "Active subscriptions", monthly_recurring_revenue: "Monthly recurring revenue", open_support_tickets: "Open support tickets", analytics_events: "Analytics events", sessions: "Sessions", conversion_events: "Conversion events" };
 
@@ -27,7 +33,7 @@ export function BusinessIntelligencePage({ section = "dashboard" }: { section?: 
   const today = useHydratedToday(); const defaults = datePresets(today).last30 ?? ["", ""]; const activeFrom = from || defaults[0]; const activeTo = to || defaults[1];
   const [refresh, setRefresh] = useState(0);
   const path = section === "dashboard" ? "/admin/analytics/dashboard" : `/admin/analytics/${section}`;
-  useEffect(() => { let active = true; const query = new URLSearchParams({ from: activeFrom, to: activeTo }); adminGet<Envelope<DashboardData>>(`${path}?${query}`).then((response) => { if (active) { setData(response.data); setError(null); } }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load business intelligence data."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [path, activeFrom, activeTo, refresh]);
+  useEffect(() => { let active = true; const query = new URLSearchParams({ from: activeFrom, to: activeTo }); adminGet<Envelope<DashboardData>>(`${path}?${query}`).then((response) => { if (active) { setData(normalizeDashboard(response.data)); setError(null); } }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load business intelligence data."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [path, activeFrom, activeTo, refresh]);
   const title = section === "dashboard" ? "Executive overview" : `${section.replaceAll("-", " ")} analytics`;
   if (loading) return <AdminPageLayout><LoadingSkeleton rows={6} /></AdminPageLayout>;
   if (error) return <AdminPageLayout><ErrorState message={error} onRetry={() => setRefresh((value) => value + 1)} /></AdminPageLayout>;
