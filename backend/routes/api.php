@@ -343,6 +343,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/', [AdminProjectController::class, 'store'])->middleware('permission:projects.manage');
         Route::get('/{id}', [AdminProjectController::class, 'show'])->whereNumber('id');
         Route::patch('/{id}', [AdminProjectController::class, 'update'])->middleware('permission:projects.manage')->whereNumber('id');
+        Route::post('/{id}/client-visibility', [AdminProjectController::class, 'setClientVisibility'])->middleware('permission:projects.manage')->whereNumber('id');
         Route::delete('/{id}', [AdminProjectController::class, 'archive'])->middleware('permission:projects.archive')->whereNumber('id');
         Route::post('/{id}/restore', [AdminProjectController::class, 'restore'])->middleware('permission:projects.archive')->whereNumber('id');
         Route::get('/{projectId}/tasks', [AdminProjectController::class, 'tasks'])->whereNumber('projectId');

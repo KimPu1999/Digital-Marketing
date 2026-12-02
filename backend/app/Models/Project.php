@@ -26,6 +26,8 @@ class Project extends Model
         'estimated_hours' => 'decimal:2',
         'approved_budget' => 'decimal:2',
         'archived_at' => 'datetime',
+        'client_visible' => 'boolean',
+        'client_visible_at' => 'datetime',
     ];
 
     public function client(): BelongsTo

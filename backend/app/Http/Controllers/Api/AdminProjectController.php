@@ -137,7 +137,7 @@ class AdminProjectController extends Controller
             $template = ! empty($data['template_id']) ? ProjectTemplate::with('tasks')->findOrFail($data['template_id']) : null;
             unset($data['template_id']);
             $manager = $data['project_manager_id'] ?? $request->user()->id;
-            $project = Project::create($data + ['identifier' => 'PRJ-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'project_manager_id' => $manager, 'owner_id' => $request->user()->id, 'created_by' => $request->user()->id, 'updated_by' => $request->user()->id, 'currency' => strtoupper($data['currency'] ?? 'USD')]);
+            $project = Project::create($data + ['client_visible' => false, 'identifier' => 'PRJ-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'project_manager_id' => $manager, 'owner_id' => $request->user()->id, 'created_by' => $request->user()->id, 'updated_by' => $request->user()->id, 'currency' => strtoupper($data['currency'] ?? 'USD')]);
             $project->members()->create(['user_id' => $manager, 'role' => 'project_manager']);
             foreach ($template?->tasks ?? [] as $templateTask) {
                 $project->tasks()->create(['identifier' => 'TSK-'.Str::upper(Str::random(9)), 'title' => $templateTask->title, 'description' => $templateTask->description, 'priority' => $templateTask->priority, 'estimated_hours' => $templateTask->estimated_hours, 'status' => 'backlog', 'created_by' => $request->user()->id]);
@@ -179,6 +179,17 @@ class AdminProjectController extends Controller
         }
 
         return response()->json(['data' => $project->fresh()]);
+    }
+
+    public function setClientVisibility(Request $request, int $id)
+    {
+        $this->permission($request, 'projects.manage');
+        $project = $this->findProject($request, $id);
+        $data = $request->validate(['visible' => ['required', 'boolean'], 'reason' => ['required', 'string', 'max:2000']]);
+        $project->update(['client_visible' => $data['visible'], 'client_visible_at' => $data['visible'] ? now() : null, 'client_visible_by' => $request->user()->id, 'updated_by' => $request->user()->id, 'version' => $project->version + 1]);
+        $this->activity($project, $request, $data['visible'] ? 'project.client_published' : 'project.client_visibility_revoked', $data['visible'] ? 'Project published to Client Portal' : 'Project visibility revoked', ['reason' => $data['reason']]);
+
+        return response()->json(['data' => $project->fresh(), 'message' => $data['visible'] ? 'Project published to the Client Portal.' : 'Project visibility revoked.']);
     }
 
     public function archive(Request $request, int $id)

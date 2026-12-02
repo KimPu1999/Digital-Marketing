@@ -27,7 +27,7 @@ class ClientPortalController extends Controller
     public function dashboard(Request $request)
     {
         $ids = $this->clientIds($request);
-        $projects = Project::whereIn('client_id', $ids);
+        $projects = $this->visibleProjects($ids);
         $campaigns = MarketingCampaign::whereIn('client_id', $ids);
         $invoices = FinanceInvoice::whereIn('client_id', $ids)->whereNotIn('status', ['draft', 'void']);
         $subscriptions = FinanceSubscription::whereIn('client_id', $ids)->whereIn('status', ['active', 'trialing']);
@@ -88,7 +88,7 @@ class ClientPortalController extends Controller
 
     public function projects(Request $request)
     {
-        $query = Project::whereIn('client_id', $this->clientIds($request))->select(['id', 'identifier', 'name', 'description', 'client_id', 'status', 'priority', 'start_date', 'expected_end_date', 'customer_summary', 'currency'])->with(['milestones' => fn ($q) => $q->select(['id', 'project_id', 'name', 'target_date', 'status', 'completed_at'])->orderBy('target_date')]);
+        $query = $this->visibleProjects($this->clientIds($request))->select(['id', 'identifier', 'name', 'description', 'client_id', 'status', 'priority', 'start_date', 'expected_end_date', 'customer_summary', 'currency', 'client_visible'])->with(['milestones' => fn ($q) => $q->select(['id', 'project_id', 'name', 'target_date', 'status', 'completed_at'])->orderBy('target_date')]);
         $query->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
         $query->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%'.$request->string('search')->toString().'%'));
 
@@ -115,7 +115,7 @@ class ClientPortalController extends Controller
 
     public function project(Request $request, int $id)
     {
-        $project = Project::whereIn('client_id', $this->clientIds($request))->whereKey($id)->firstOrFail();
+        $project = $this->visibleProjects($this->clientIds($request))->whereKey($id)->firstOrFail();
 
         return response()->json(['data' => $project->load(['milestones', 'deliverables.versions', 'documents', 'approvals'])]);
     }
@@ -307,6 +307,14 @@ class ClientPortalController extends Controller
         $legacyIds = Client::where('user_id', $user->id)->whereNotNull('membership_verified_at')->pluck('id');
 
         return $membershipIds->merge($legacyIds)->unique()->values();
+    }
+
+    private function visibleProjects($clientIds)
+    {
+        return Project::whereIn('client_id', $clientIds)->where(function ($query): void {
+            // NULL is the legacy state; new agency workflows write an explicit publish/revoke decision.
+            $query->where('client_visible', true)->orWhereNull('client_visible');
+        })->whereNotIn('status', ['draft', 'archived', 'cancelled']);
     }
 
     private function membershipSummary($user, $ids): array
