@@ -562,6 +562,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/accounting/profit-loss', [AdminFinanceController::class, 'accountingProfitLoss'])->middleware('permission:finance.accounting.read');
         Route::get('/accounting/balance-sheet', [AdminFinanceController::class, 'accountingBalanceSheet'])->middleware('permission:finance.accounting.read');
         Route::get('/assets/dashboard', [AdminFinanceAssetController::class, 'assetDashboard'])->middleware('permission:finance.assets.view');
+        Route::get('/depreciation/schedules', [AdminFinanceAssetController::class, 'depreciationSchedules'])->middleware('permission:finance.assets.depreciation.view');
         Route::get('/asset-categories', [AdminFinanceAssetController::class, 'categories'])->middleware('permission:finance.assets.view');
         Route::post('/asset-categories', [AdminFinanceAssetController::class, 'storeCategory'])->middleware('permission:finance.assets.categories.manage');
         Route::post('/asset-categories/{categoryId}/policy-versions', [AdminFinanceAssetController::class, 'storePolicyVersion'])->middleware('permission:finance.assets.policies.manage')->whereNumber('categoryId');

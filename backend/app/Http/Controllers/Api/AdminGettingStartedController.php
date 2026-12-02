@@ -1,11 +1,11 @@
 <?php
 
-namespace AppHttpControllersApi;
+namespace App\Http\Controllers\Api;
 
-use AppHttpControllersController;
-use IlluminateHttpRequest;
-use IlluminateSupportFacadesDB;
-use IlluminateSupportFacadesSchema;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AdminGettingStartedController extends Controller
 {

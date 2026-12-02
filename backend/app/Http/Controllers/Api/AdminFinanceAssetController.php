@@ -127,6 +127,35 @@ class AdminFinanceAssetController extends Controller
         return response()->json(['data' => $this->service->depreciationSchedule(FinanceFixedAsset::with('policyVersion')->findOrFail($id))]);
     }
 
+    public function depreciationSchedules(Request $request)
+    {
+        $perPage = $this->perPage($request);
+        $assets = FinanceFixedAsset::with(['category', 'policyVersion'])
+            ->where('accounting_status', 'capitalized')
+            ->latest('id')
+            ->paginate($perPage);
+
+        $assets->setCollection($assets->getCollection()->map(function (FinanceFixedAsset $asset): array {
+            $schedule = $this->service->depreciationSchedule($asset);
+
+            return [
+                'asset_id' => $asset->id,
+                'asset_code' => $asset->asset_code,
+                'asset_name' => $asset->name,
+                'category' => $asset->category?->name,
+                'currency' => $schedule['currency'],
+                'method' => $schedule['method'],
+                'useful_life_months' => $schedule['useful_life_months'],
+                'depreciable_amount' => $schedule['depreciable_amount'],
+                'monthly_amount' => $schedule['monthly_amount'],
+                'scheduled_periods' => count($schedule['rows']),
+                'posting_boundary' => $schedule['posting_boundary'],
+            ];
+        }));
+
+        return response()->json(['data' => $assets]);
+    }
+
     public function prepareDepreciation(Request $request, int $id)
     {
         $data = $request->validate(['period_start' => 'required|date', 'idempotency_key' => 'nullable|string|max:180']);

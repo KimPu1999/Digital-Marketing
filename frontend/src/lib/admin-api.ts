@@ -16,13 +16,16 @@ function unavailableMessage(error: unknown): Error {
   return error instanceof Error ? error : new Error("The admin request could not be completed.");
 }
 
-function httpMessage(status: number, fallback?: string, path?: string) {
+function httpMessage(status: number, fallback?: string, path?: string, correlationId?: string) {
+  const reference = correlationId ? ` Reference: ${correlationId}.` : "";
   if (status === 401) return "Your administrator session has expired. Please sign in again.";
   if (status === 403) return "You do not have permission to perform this administrator action.";
   if (status === 404) return `The requested admin resource was not found${path ? `: ${path}` : ""}.`;
   if (status === 419) return "The security token expired. Refresh the page and try again.";
   if (status === 422) return fallback ?? "Please check the submitted fields.";
-  if (status >= 500) return "The admin API encountered a server error. Check the Laravel logs.";
+  if (status === 429) return "Too many administrator requests. Please wait a moment and try again.";
+  if (status === 503) return `The admin service is temporarily unavailable. Please try again shortly.${reference}`;
+  if (status >= 500) return `The admin API encountered a server error. Check the Laravel logs.${reference}`;
   return fallback ?? `Request failed with ${status}.`;
 }
 
@@ -50,7 +53,7 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
         await ensureCsrfCookie(API_ORIGIN, true);
         response = await request();
       }
-      if (["GET", "HEAD"].includes(method) && [408, 425, 429, 500, 502, 503, 504].includes(response.status)) {
+      if (["GET", "HEAD"].includes(method) && [408, 425, 500, 502, 503, 504].includes(response.status)) {
         await new Promise((resolve) => window.setTimeout(resolve, 250));
         response = await request();
       }
@@ -59,7 +62,8 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(httpMessage(response.status, payload.message ?? payload.error, path)) as Error & { validation?: Record<string, string[]> };
+      const correlationId = response.headers.get("x-request-id") ?? response.headers.get("x-correlation-id") ?? undefined;
+      const error = new Error(httpMessage(response.status, payload.message ?? payload.error, path, correlationId)) as Error & { validation?: Record<string, string[]> };
       if (payload.errors && typeof payload.errors === "object") error.validation = payload.errors as Record<string, string[]>;
       throw error;
     }
@@ -124,7 +128,8 @@ export async function adminStream(path: string, body: unknown, onEvent: (event: 
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({})) as { message?: string };
-    throw new Error(httpMessage(response.status, payload.message));
+    const correlationId = response.headers.get("x-request-id") ?? response.headers.get("x-correlation-id") ?? undefined;
+    throw new Error(httpMessage(response.status, payload.message, path, correlationId));
   }
   if (!response.body) throw new Error("The AI stream returned no response body.");
   const reader = response.body.getReader();
