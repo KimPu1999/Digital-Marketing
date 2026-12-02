@@ -27,6 +27,7 @@ function PortalView({ view, projectId }: { view: string; projectId?: string }) {
   const [data, setData] = useState<unknown>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null);
   const path = view === "dashboard" ? "/client/dashboard" : view === "project-detail" ? `/client/projects/${projectId}` : `/client/${view === "support" ? "support-tickets" : view}`;
   useEffect(() => { clientGet<Envelope<unknown>>(path).then((response) => setData(response.data)).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to load this workspace.")).finally(() => setLoading(false)); }, [path]);
+  useEffect(() => { if (view !== "support" || loading) return; const refresh = window.setInterval(() => { clientGet<Envelope<unknown>>(path).then((response) => setData(response.data)).catch(() => undefined); }, 5000); return () => window.clearInterval(refresh); }, [loading, path, view]);
   if (loading) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading workspace…</div>;
   if (error) return <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{error}</div>;
   if (view === "dashboard") return <DashboardView data={data as Dashboard} />;
