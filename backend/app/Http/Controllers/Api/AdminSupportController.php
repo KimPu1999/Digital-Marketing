@@ -47,7 +47,7 @@ class AdminSupportController extends Controller
 
     public function agents(Request $request)
     {
-        return response()->json(['data' => DB::table('users')->where('status', 'active')->whereNotIn('id', [$request->user()->id])->whereNotIn('id', function ($q): void { $q->select('id')->from('users')->whereIn('id', function ($inner): void { $inner->select('model_id')->from('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->where('model_type', 'App\\Models\\User')->where('roles.slug', 'customer'); }); })->orderBy('name')->get(['id', 'name', 'email'])]);
+        return response()->json(['data' => DB::table('users')->where('status', 'active')->whereNotIn('id', [$request->user()->id])->whereNotIn('id', function ($q): void { $q->select('user_id')->from('role_user')->join('roles', 'roles.id', '=', 'role_user.role_id')->where('roles.slug', 'customer'); })->orderBy('name')->get(['id', 'name', 'email'])]);
     }
 
     public function reply(Request $request, int $id)
