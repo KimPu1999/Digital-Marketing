@@ -338,6 +338,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/dashboard', [AdminProjectController::class, 'dashboard']);
         Route::get('/categories', [AdminProjectController::class, 'categories']);
         Route::get('/templates', [AdminProjectController::class, 'templates']);
+        Route::get('/form-options', [AdminProjectController::class, 'formOptions'])->middleware('permission:projects.manage');
         Route::post('/templates', [AdminProjectController::class, 'storeTemplate'])->middleware('permission:projects.manage');
         Route::get('/', [AdminProjectController::class, 'index']);
         Route::post('/', [AdminProjectController::class, 'store'])->middleware('permission:projects.manage');

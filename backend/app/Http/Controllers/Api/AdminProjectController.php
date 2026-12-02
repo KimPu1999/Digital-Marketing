@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActiveTimer;
+use App\Models\Client;
 use App\Models\Deal;
+use App\Models\FinanceCurrency;
 use App\Models\Project;
 use App\Models\ProjectActivity;
 use App\Models\ProjectApproval;
@@ -20,6 +22,7 @@ use App\Models\ProjectMilestone;
 use App\Models\ProjectStatusHistory;
 use App\Models\ProjectTask;
 use App\Models\ProjectTemplate;
+use App\Models\Service;
 use App\Models\TaskDependency;
 use App\Models\TaskStatusHistory;
 use App\Models\TimeEntry;
@@ -100,6 +103,20 @@ class AdminProjectController extends Controller
         return response()->json(['data' => ProjectTemplate::with('tasks')->where('status', 'active')->orderBy('name')->get()]);
     }
 
+    public function formOptions(Request $request)
+    {
+        $this->permission($request, 'projects.manage');
+
+        return response()->json(['data' => [
+            'clients' => Client::query()->select(['id', 'full_name', 'company_id'])->orderBy('full_name')->limit(500)->get(),
+            'services' => Service::query()->where('status', 'published')->select(['id', 'title', 'service_category_id'])->orderBy('title')->limit(500)->get(),
+            'managers' => User::query()->where('status', 'active')->select(['id', 'name', 'email'])->orderBy('name')->get(),
+            'team_members' => User::query()->where('status', 'active')->select(['id', 'name', 'email'])->orderBy('name')->get(),
+            'categories' => ProjectCategory::query()->where('is_active', true)->select(['id', 'name'])->orderBy('name')->get(),
+            'currencies' => FinanceCurrency::query()->where('is_active', true)->select(['code', 'name', 'symbol'])->orderBy('code')->get(),
+        ]]);
+    }
+
     public function storeTemplate(Request $request)
     {
         $this->permission($request, 'projects.manage');
@@ -118,7 +135,7 @@ class AdminProjectController extends Controller
     public function store(Request $request)
     {
         $this->permission($request, 'projects.manage');
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string'], 'client_id' => ['nullable', 'integer', 'exists:clients,id'], 'company_id' => ['nullable', 'integer', 'exists:companies,id'], 'deal_id' => ['nullable', 'integer', 'exists:deals,id'], 'project_category_id' => ['nullable', 'integer', 'exists:project_categories,id'], 'project_manager_id' => ['nullable', 'integer', 'exists:users,id'], 'priority' => ['nullable', 'in:low,medium,high,urgent'], 'status' => ['nullable', 'in:draft,planning,active,on_hold'], 'start_date' => ['nullable', 'date'], 'expected_end_date' => ['nullable', 'date', 'after_or_equal:start_date'], 'estimated_hours' => ['nullable', 'numeric', 'min:0'], 'approved_budget' => ['nullable', 'numeric', 'min:0'], 'currency' => ['nullable', 'string', 'size:3'], 'progress_method' => ['nullable', 'in:task_completion,milestone_completion,manual'], 'service_ids' => ['nullable', 'array'], 'objectives' => ['nullable', 'array'], 'scope' => ['nullable', 'array'], 'deliverables' => ['nullable', 'array'], 'internal_notes' => ['nullable', 'string'], 'customer_summary' => ['nullable', 'string'], 'tags' => ['nullable', 'array'], 'template_id' => ['nullable', 'integer', 'exists:project_templates,id']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string'], 'client_id' => ['nullable', 'integer', 'exists:clients,id'], 'company_id' => ['nullable', 'integer', 'exists:companies,id'], 'deal_id' => ['nullable', 'integer', 'exists:deals,id'], 'project_category_id' => ['nullable', 'integer', 'exists:project_categories,id'], 'project_manager_id' => ['nullable', 'integer', 'exists:users,id'], 'priority' => ['nullable', 'in:low,medium,high,urgent'], 'status' => ['nullable', 'in:draft,planning,active,on_hold'], 'start_date' => ['nullable', 'date'], 'expected_end_date' => ['nullable', 'date', 'after_or_equal:start_date'], 'estimated_hours' => ['nullable', 'numeric', 'min:0'], 'approved_budget' => ['nullable', 'numeric', 'min:0'], 'currency' => ['nullable', 'string', 'size:3'], 'progress_method' => ['nullable', 'in:task_completion,milestone_completion,manual'], 'service_ids' => ['nullable', 'array'], 'service_ids.*' => ['integer', 'exists:services,id'], 'member_ids' => ['nullable', 'array'], 'member_ids.*' => ['integer', 'exists:users,id'], 'milestones' => ['nullable', 'array'], 'milestones.*.name' => ['required_with:milestones', 'string', 'max:255'], 'milestones.*.target_date' => ['nullable', 'date'], 'objectives' => ['nullable', 'array'], 'scope' => ['nullable', 'array'], 'deliverables' => ['nullable', 'array'], 'internal_notes' => ['nullable', 'string'], 'customer_summary' => ['nullable', 'string'], 'tags' => ['nullable', 'array'], 'template_id' => ['nullable', 'integer', 'exists:project_templates,id']]);
 
         return DB::transaction(function () use ($request, $data) {
             $deal = ! empty($data['deal_id']) ? Deal::with('stage')->findOrFail($data['deal_id']) : null;
@@ -136,9 +153,20 @@ class AdminProjectController extends Controller
             }
             $template = ! empty($data['template_id']) ? ProjectTemplate::with('tasks')->findOrFail($data['template_id']) : null;
             unset($data['template_id']);
+            $memberIds = array_values(array_unique(array_map('intval', $data['member_ids'] ?? [])));
+            $milestones = $data['milestones'] ?? [];
+            unset($data['member_ids'], $data['milestones']);
             $manager = $data['project_manager_id'] ?? $request->user()->id;
             $project = Project::create($data + ['client_visible' => false, 'identifier' => 'PRJ-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'project_manager_id' => $manager, 'owner_id' => $request->user()->id, 'created_by' => $request->user()->id, 'updated_by' => $request->user()->id, 'currency' => strtoupper($data['currency'] ?? 'USD')]);
             $project->members()->create(['user_id' => $manager, 'role' => 'project_manager']);
+            foreach ($memberIds as $memberId) {
+                if ($memberId !== (int) $manager) {
+                    $project->members()->firstOrCreate(['user_id' => $memberId], ['role' => 'member']);
+                }
+            }
+            foreach ($milestones as $index => $milestone) {
+                $project->milestones()->create(['name' => $milestone['name'], 'target_date' => $milestone['target_date'] ?? null, 'sort_order' => $index, 'status' => 'planned']);
+            }
             foreach ($template?->tasks ?? [] as $templateTask) {
                 $project->tasks()->create(['identifier' => 'TSK-'.Str::upper(Str::random(9)), 'title' => $templateTask->title, 'description' => $templateTask->description, 'priority' => $templateTask->priority, 'estimated_hours' => $templateTask->estimated_hours, 'status' => 'backlog', 'created_by' => $request->user()->id]);
             }

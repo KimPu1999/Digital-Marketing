@@ -58,7 +58,11 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
       throw unavailableMessage(error);
     }
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(httpMessage(response.status, payload.message ?? payload.error, path));
+    if (!response.ok) {
+      const error = new Error(httpMessage(response.status, payload.message ?? payload.error, path)) as Error & { validation?: Record<string, string[]> };
+      if (payload.errors && typeof payload.errors === "object") error.validation = payload.errors as Record<string, string[]>;
+      throw error;
+    }
     return payload as T;
   };
   if (!["GET", "HEAD"].includes(method)) return run();
