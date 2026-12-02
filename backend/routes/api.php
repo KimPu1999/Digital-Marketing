@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\AiExecutiveDashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
+use App\Http\Controllers\Api\AdminSupportController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\PublicContentController;
 use App\Http\Controllers\Api\PublicPageController;
@@ -337,6 +338,15 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/{resource}', [AdminCrmController::class, 'store'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|leads|deals|follow-ups|activities|communications|notes|consultations|tags');
         Route::patch('/{resource}/{id}', [AdminCrmController::class, 'update'])->middleware('permission:crm.manage')->where('resource', 'clients|companies|contacts|deals|follow-ups');
         Route::post('/leads/{id}/convert', [AdminCrmController::class, 'convert'])->middleware('permission:crm.convert');
+    });
+    Route::prefix('support')->middleware('permission:crm.read')->group(function () {
+        Route::get('/dashboard', [AdminSupportController::class, 'dashboard']);
+        Route::get('/agents', [AdminSupportController::class, 'agents']);
+        Route::get('/tickets', [AdminSupportController::class, 'index']);
+        Route::get('/tickets/{id}', [AdminSupportController::class, 'show'])->whereNumber('id');
+        Route::post('/tickets/{id}/reply', [AdminSupportController::class, 'reply'])->middleware('permission:crm.manage')->whereNumber('id');
+        Route::post('/tickets/{id}/notes', [AdminSupportController::class, 'note'])->middleware('permission:crm.manage')->whereNumber('id');
+        Route::patch('/tickets/{id}', [AdminSupportController::class, 'update'])->middleware('permission:crm.manage')->whereNumber('id');
     });
     Route::prefix('projects')->middleware('permission:projects.read')->group(function () {
         Route::get('/dashboard', [AdminProjectController::class, 'dashboard']);
