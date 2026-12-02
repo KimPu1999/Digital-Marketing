@@ -1,0 +1,17 @@
+{
+  "audit": "Northstar final system audit",
+  "audit_date": "2026-12-02",
+  "repository_head": "cee5842cdc9c18e74a5d26fcf61b816724452d81",
+  "readiness": "STAGING_ONLY",
+  "go_no_go": "NO_GO",
+  "backend": {"tests_passed": 174, "assertions": 999, "duration_seconds": 65.62},
+  "frontend": {"lint": "PASS", "typescript": "PASS", "contract_checks": "PASS", "production_build": "PASS", "pages_generated": 101},
+  "routes": {"total": 737, "admin_api": 643},
+  "browser_verification": "BLOCKED: local ports 8000 and 3000 unavailable",
+  "screenshots": {"before": [], "after": []},
+  "remote_ci": "NOT_RUN",
+  "accounting_reconciliation": "NOT_PERFORMED",
+  "backup_restore": "NOT_PERFORMED",
+  "production_activation": "NOT_AUTHORIZED",
+  "remaining_blockers": ["browser verification", "hosted CI run", "staging backup restore", "accounting reconciliation", "production infrastructure and provider checks"]
+}
