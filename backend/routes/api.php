@@ -51,6 +51,7 @@ use App\Http\Controllers\Api\PublicSettingsController;
 use App\Http\Controllers\Api\QuoteRequestController;
 use App\Http\Controllers\Api\BusinessRegistrationController;
 use App\Http\Controllers\Api\OnboardingController;
+use App\Http\Controllers\Api\WorkspaceManagementController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', static fn () => response()->json([
@@ -167,12 +168,20 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
     Route::prefix('platform')->middleware('permission:platform.dashboard.view')->group(function () {
         Route::get('/overview', [PlatformAdminController::class, 'overview']);
+        Route::get('/workspaces/overview', [WorkspaceManagementController::class, 'overview'])->middleware('permission:platform.workspaces.view');
+        Route::get('/workspaces', [WorkspaceManagementController::class, 'workspaces'])->middleware('permission:platform.workspaces.view');
+        Route::get('/features', [WorkspaceManagementController::class, 'features'])->middleware('permission:platform.features.view');
+        Route::get('/resources', [WorkspaceManagementController::class, 'resources'])->middleware('permission:platform.quotas.view');
         Route::get('/tenants', [PlatformAdminController::class, 'tenants'])->middleware('permission:platform.tenants.view');
         Route::post('/tenants', [PlatformAdminController::class, 'storeTenant'])->middleware('permission:platform.tenants.create');
         Route::patch('/tenants/{client}', [PlatformAdminController::class, 'updateTenant'])->middleware('permission:platform.tenants.update')->whereNumber('client');
         Route::get('/tenants/{client}', [PlatformAdminController::class, 'showTenant'])->middleware('permission:platform.tenants.view')->whereNumber('client');
         Route::get('/tenants/{client}/billing', [PlatformAdminController::class, 'tenantBilling'])->middleware('permission:platform.billing.view')->whereNumber('client');
         Route::get('/tenants/{client}/workspaces', [PlatformAdminController::class, 'tenantWorkspaces'])->middleware('permission:platform.tenants.view')->whereNumber('client');
+        Route::get('/tenants/{client}/workspace-settings', [WorkspaceManagementController::class, 'tenantWorkspaces'])->middleware('permission:platform.workspaces.view')->whereNumber('client');
+        Route::patch('/tenants/{client}/workspace-settings', [WorkspaceManagementController::class, 'updateTenantWorkspaces'])->middleware('permission:platform.workspaces.manage')->whereNumber('client');
+        Route::get('/tenants/{client}/entitlements', [WorkspaceManagementController::class, 'tenantEntitlements'])->middleware('permission:platform.entitlements.view')->whereNumber('client');
+        Route::get('/tenants/{client}/usage', [WorkspaceManagementController::class, 'tenantUsage'])->middleware('permission:platform.usage.view')->whereNumber('client');
         Route::get('/tenants/{client}/activity', [PlatformAdminController::class, 'tenantActivity'])->middleware('permission:platform.tenants.audit.view')->whereNumber('client');
         Route::post('/tenants/{client}/activate', [PlatformAdminController::class, 'activateTenant'])->middleware('permission:platform.tenants.activate')->whereNumber('client');
         Route::post('/tenants/{client}/suspend', [PlatformAdminController::class, 'suspendTenant'])->middleware('permission:platform.tenants.suspend')->whereNumber('client');

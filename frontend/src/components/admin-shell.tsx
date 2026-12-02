@@ -22,6 +22,7 @@ Object.assign(requiredPermissions, { "Fixed asset overview": "finance.assets.vie
 Object.assign(requiredPermissions, { "Group finance overview": "finance.group.view", "Legal entities": "finance.group.view", "Ownership structure": "finance.group.view", "Reporting groups": "finance.group.view", "Group chart of accounts": "finance.group.view", "Group account mappings": "finance.group.view", "Intercompany overview": "finance.intercompany.view", "Intercompany agreements": "finance.intercompany.view", "Intercompany transactions": "finance.intercompany.view", "Exchange rate registry": "finance.group.view", "Currency management": "finance.group.view", "Consolidation overview": "finance.group.view", "Treasury overview": "finance.treasury.view" });
 
 const navigation: NavigationItem[] = [
+  { label: "Workspace management", href: "/admin/platform/workspaces", icon: "▦", group: "Platform" },
   { label: "SaaS operations", href: "/admin/saas-operations", icon: "◉", group: "Platform administration" },
   { label: "Service assignments", href: "/admin/service-assignments", icon: "◇", group: "Platform administration" },
   { label: "Agency operations center", href: "/admin/agency", icon: "◈", group: "Agency workspace" },
