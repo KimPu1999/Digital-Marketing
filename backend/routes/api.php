@@ -829,8 +829,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::put('/branding/{clientId}', [AdminGrowthController::class, 'updateBranding'])->middleware('permission:white-label.manage')->whereNumber('clientId');
         Route::get('/branding/{clientId}/history', [AdminGrowthController::class, 'brandingHistory'])->middleware('permission:white-label.view')->whereNumber('clientId');
         Route::get('/domains', [AdminGrowthController::class, 'domains'])->middleware('permission:domains.manage');
+        Route::get('/domains/overview', [AdminGrowthController::class, 'domainOverview'])->middleware('permission:domains.manage');
         Route::post('/domains', [AdminGrowthController::class, 'storeDomain'])->middleware('permission:domains.manage');
         Route::post('/domains/{domain}/verify', [AdminGrowthController::class, 'verifyDomain'])->middleware('permission:domains.verify');
+        Route::post('/domains/{domain}/disconnect', [AdminGrowthController::class, 'disconnectDomain'])->middleware('permission:domains.manage');
         Route::get('/localization/{clientId}', [AdminGrowthController::class, 'localization'])->middleware('permission:white-label.view')->whereNumber('clientId');
         Route::put('/localization/{clientId}', [AdminGrowthController::class, 'updateLocalization'])->middleware('permission:white-label.manage')->whereNumber('clientId');
     });

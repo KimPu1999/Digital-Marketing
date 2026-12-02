@@ -1,3 +1,3 @@
-import { GrowthCenter } from "@/components/growth-center";
+import { DomainManagement } from "@/components/domain-management";
 
-export default function Page() { return <GrowthCenter area="domains" />; }
+export default function Page() { return <DomainManagement />; }

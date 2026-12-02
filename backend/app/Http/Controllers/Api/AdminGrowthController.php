@@ -17,6 +17,7 @@ use App\Models\TenantDomain;
 use App\Models\TenantLocalization;
 use App\Models\Translation;
 use App\Services\SecurityAuditService;
+use App\Services\TenantDomainService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,6 +25,11 @@ use Illuminate\Validation\Rule;
 
 class AdminGrowthController extends Controller
 {
+    public function domainOverview(TenantDomainService $domains): mixed
+    {
+        return response()->json(['data' => $domains->overview()]);
+    }
+
     public function publicBranding(Request $request): mixed
     {
         $domain = strtolower(trim((string) ($request->query('domain') ?: $request->getHost())));
@@ -73,23 +79,25 @@ class AdminGrowthController extends Controller
         return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
 
-    public function storeDomain(Request $request): mixed
+    public function storeDomain(Request $request, TenantDomainService $domains): mixed
     {
-        $data = $request->validate(['client_id' => ['required', 'integer', 'exists:clients,id'], 'domain' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9.-]+$/i']]);
-        $domain = strtolower(trim($data['domain']));
-        abort_if(TenantDomain::where('domain', $domain)->exists(), 422, 'This domain is already registered.');
-        $token = Str::random(48);
-        $record = TenantDomain::create(['client_id' => $data['client_id'], 'domain' => $domain, 'status' => 'verification_required', 'verification_token_hash' => hash('sha256', $token)]);
-        return response()->json(['data' => ['domain' => $record, 'verification_token' => $token, 'message' => 'Publish the token in the authorized DNS verification record. TLS activation remains infrastructure-dependent.']], 201);
+        $data = $request->validate(['client_id' => ['required', 'integer', 'exists:clients,id'], 'domain' => ['required', 'string', 'max:255']]);
+        $result = $domains->createCustomDomain(\App\Models\Client::findOrFail($data['client_id']), $data['domain'], $request->user()->id);
+        return response()->json(['data' => $result], 201);
     }
 
-    public function verifyDomain(Request $request, TenantDomain $domain): mixed
+    public function verifyDomain(Request $request, TenantDomain $domain, TenantDomainService $domains): mixed
     {
         $data = $request->validate(['verification_token' => ['required', 'string', 'max:120']]);
-        abort_unless($domain->verification_token_hash && hash_equals($domain->verification_token_hash, hash('sha256', $data['verification_token'])), 422, 'The domain verification token is invalid.');
-        $domain->update(['status' => 'verified', 'verified_at' => now(), 'verification_token_hash' => null]);
+        $domain = $domains->verifyToken($domain, $data['verification_token'], $request->user()->id);
         app(SecurityAuditService::class)->event($request, 'growth.domain.verified', 'info', null, ['domain_id' => $domain->id, 'domain' => $domain->domain]);
         return response()->json(['data' => $domain->fresh()]);
+    }
+
+    public function disconnectDomain(Request $request, TenantDomain $domain, TenantDomainService $domains): mixed
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:2000']]);
+        return response()->json(['data' => $domains->disconnect($domain, $request->user()->id, $data['reason'])]);
     }
 
     public function localization(int $clientId): mixed
