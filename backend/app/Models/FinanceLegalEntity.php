@@ -12,6 +12,8 @@ class FinanceLegalEntity extends Model
     protected $table = 'finance_legal_entities';
     protected $guarded = [];
 
+    public function tenant(): BelongsTo { return $this->belongsTo(Client::class, 'client_id'); }
+
     public function memberships(): HasMany { return $this->hasMany(FinanceEntityMembership::class, 'entity_id'); }
     public function users(): BelongsToMany { return $this->belongsToMany(User::class, 'finance_entity_memberships', 'entity_id', 'user_id')->withPivot(['role', 'status'])->withTimestamps(); }
     public function parentRelationships(): HasMany { return $this->hasMany(FinanceOwnershipRelationship::class, 'investee_entity_id'); }

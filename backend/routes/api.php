@@ -184,6 +184,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/tenants/{client}/usage', [WorkspaceManagementController::class, 'tenantUsage'])->middleware('permission:platform.usage.view')->whereNumber('client');
         Route::get('/tenants/{client}/activity', [PlatformAdminController::class, 'tenantActivity'])->middleware('permission:platform.tenants.audit.view')->whereNumber('client');
         Route::get('/tenants/{client}/lifecycle-impact', [PlatformAdminController::class, 'tenantLifecycleImpact'])->middleware('permission:platform.tenants.view')->whereNumber('client');
+        Route::get('/tenants/{client}/finance', [AdminFinanceControlCenterController::class, 'tenantOverview'])->middleware('permission:platform.tenants.view')->whereNumber('client');
         Route::post('/tenants/{client}/activate', [PlatformAdminController::class, 'activateTenant'])->middleware('permission:platform.tenants.activate')->whereNumber('client');
         Route::post('/tenants/{client}/suspend', [PlatformAdminController::class, 'suspendTenant'])->middleware('permission:platform.tenants.suspend')->whereNumber('client');
         Route::post('/tenants/{client}/restore', [PlatformAdminController::class, 'restoreTenant'])->middleware('permission:platform.tenants.restore')->whereNumber('client');
@@ -598,6 +599,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/exchange-rates', [AdminFinanceMultiEntityController::class, 'storeExchangeRate'])->middleware('permission:finance.fx-rates.manage');
         Route::post('/exchange-rates/{id}/approve', [AdminFinanceMultiEntityController::class, 'approveExchangeRate'])->middleware('permission:finance.fx-rates.approve')->whereNumber('id');
         Route::post('/currency-conversion/preview', [AdminFinanceMultiEntityController::class, 'convertCurrency'])->middleware('permission:finance.group.view');
+    });
+    Route::prefix('platform/finance')->middleware('permission:finance.dashboard.read')->group(function () {
+        Route::get('/control-center', [AdminFinanceControlCenterController::class, 'platformOperational']);
     });
     Route::prefix('analytics')->middleware('permission:analytics.dashboard.view')->group(function () {
         Route::get('/dashboard', [AdminBusinessIntelligenceController::class, 'dashboard']);
