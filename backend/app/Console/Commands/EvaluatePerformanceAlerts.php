@@ -7,6 +7,7 @@ use App\Models\PerformanceAlertRule;
 use App\Models\PerformanceRequestMetric;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class EvaluatePerformanceAlerts extends Command
 {
@@ -21,7 +22,7 @@ class EvaluatePerformanceAlerts extends Command
             $observed = match ($rule->metric) {
                 'api.p95_latency_ms' => $this->p95(),
                 'api.error_rate' => $this->errorRate(),
-                'queue.backlog' => (float) DB::table('jobs')->count(),
+                'queue.backlog' => Schema::hasTable('jobs') ? (float) DB::table('jobs')->count() : null,
                 default => null,
             };
             if ($observed === null || ! $this->matches($observed, (string) $rule->operator, (float) $rule->threshold)) {
