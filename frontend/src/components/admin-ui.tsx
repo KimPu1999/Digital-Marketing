@@ -27,7 +27,7 @@ export function LoadingSkeleton({ rows = 3 }: { rows?: number }) {
   return <div className="grid gap-3" aria-label="Loading"><LoaderCircle className="animate-spin text-emerald-600" size={18} />{Array.from({ length: rows }, (_, index) => <div key={index} className="h-10 animate-pulse rounded-lg bg-slate-100" />)}</div>;
 }
 
-export function EmptyState({ title = "Nothing here yet.", description }: { title?: string; description?: string }) {
+export function EmptyState({ title = "No records yet.", description = "There are no records available in this view." }: { title?: string; description?: string }) {
   return <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center"><p className="font-bold text-slate-700">{title}</p>{description && <p className="mt-2 text-sm text-slate-500">{description}</p>}</div>;
 }
 
