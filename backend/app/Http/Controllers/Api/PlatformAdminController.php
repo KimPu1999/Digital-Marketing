@@ -14,6 +14,7 @@ use App\Models\TenantLocalization;
 use App\Models\SecurityAlert;
 use App\Models\User;
 use App\Services\SecurityAuditService;
+use App\Services\TenantLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -170,6 +171,11 @@ class PlatformAdminController extends Controller
         return response()->json(['data' => $events, 'boundary' => 'Only platform tenant events carrying this tenant_id are shown; global security events are not exposed here.']);
     }
 
+    public function tenantLifecycleImpact(Client $client, TenantLifecycleService $lifecycle): mixed
+    {
+        return response()->json(['data' => $lifecycle->impact($client)]);
+    }
+
     public function activateTenant(Request $request, Client $client): mixed
     {
         return $this->transitionTenant($request, $client, ['prospect', 'pending', 'suspended'], 'active', 'platform.tenant.activated');
@@ -192,11 +198,10 @@ class PlatformAdminController extends Controller
 
     private function transitionTenant(Request $request, Client $client, array $allowedStatuses, string $newStatus, string $event): mixed
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000'], 'reason_category' => ['nullable', 'string', 'max:80'], 'expected_version' => ['nullable', 'integer', 'min:1']]);
         if (! in_array($client->status, $allowedStatuses, true)) return response()->json(['message' => "Tenant cannot transition from {$client->status} to {$newStatus}."], 422);
-        $previous = $client->status;
-        DB::transaction(fn () => $client->update(['status' => $newStatus, 'converted_at' => $newStatus === 'active' ? ($client->converted_at ?? now()) : $client->converted_at]));
-        app(SecurityAuditService::class)->event($request, $event, 'warning', null, ['tenant_id' => $client->id, 'reason' => $data['reason'], 'previous_status' => $previous, 'resulting_status' => $newStatus]);
-        return response()->json(['data' => $client->fresh(), 'message' => 'Tenant lifecycle state updated.']);
+        $updated = app(TenantLifecycleService::class)->transition($client, $newStatus, $data['reason'], $data['reason_category'] ?? null, $request->user()->id, $data['expected_version'] ?? null);
+        app(SecurityAuditService::class)->event($request, $event, 'warning', null, ['tenant_id' => $client->id, 'reason' => $data['reason'], 'resulting_status' => $newStatus]);
+        return response()->json(['data' => $updated, 'message' => 'Tenant lifecycle state updated.', 'impact' => app(TenantLifecycleService::class)->impact($updated)]);
     }
 }

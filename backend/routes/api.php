@@ -183,6 +183,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/tenants/{client}/entitlements', [WorkspaceManagementController::class, 'tenantEntitlements'])->middleware('permission:platform.entitlements.view')->whereNumber('client');
         Route::get('/tenants/{client}/usage', [WorkspaceManagementController::class, 'tenantUsage'])->middleware('permission:platform.usage.view')->whereNumber('client');
         Route::get('/tenants/{client}/activity', [PlatformAdminController::class, 'tenantActivity'])->middleware('permission:platform.tenants.audit.view')->whereNumber('client');
+        Route::get('/tenants/{client}/lifecycle-impact', [PlatformAdminController::class, 'tenantLifecycleImpact'])->middleware('permission:platform.tenants.view')->whereNumber('client');
         Route::post('/tenants/{client}/activate', [PlatformAdminController::class, 'activateTenant'])->middleware('permission:platform.tenants.activate')->whereNumber('client');
         Route::post('/tenants/{client}/suspend', [PlatformAdminController::class, 'suspendTenant'])->middleware('permission:platform.tenants.suspend')->whereNumber('client');
         Route::post('/tenants/{client}/restore', [PlatformAdminController::class, 'restoreTenant'])->middleware('permission:platform.tenants.restore')->whereNumber('client');
