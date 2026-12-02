@@ -2,6 +2,7 @@ import { AuditLogsPage, ContentManager, LeadsPage, MediaPage, NavigationPage, Ro
 import { PagesPage } from "@/components/cms-admin";
 import { CrmPage } from "@/components/crm";
 import { ProjectManagementPage } from "@/components/project-management";
+import { GettingStartedPage } from "@/components/getting-started";
 
 export const instant = false;
 
@@ -19,6 +20,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   if (section === "users") return <UsersPage />;
   if (section === "roles") return <RolesPage />;
   if (section === "audit-logs") return <AuditLogsPage />;
+  if (section === "getting-started") return <GettingStartedPage />;
   const settingsMap: Record<string, string> = { appearance: "appearance", "homepage-sections": "homepage_sections", hero: "hero", footer: "footer", seo: "seo", contact: "contact", general: "general" };
   return <SettingsPage group={settingsMap[section] ?? "general"} />;
 }

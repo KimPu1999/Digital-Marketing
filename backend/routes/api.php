@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\AdminSecurityController;
 use App\Http\Controllers\Api\AdminSecurityGovernanceController;
 use App\Http\Controllers\Api\AdminOperationsController;
 use App\Http\Controllers\Api\AdminServiceAssignmentController;
+use App\Http\Controllers\Api\AdminGettingStartedController;
 use App\Http\Controllers\Api\SaasOperationsController;
 use App\Http\Controllers\Api\AdminGrowthController;
 use App\Http\Controllers\Api\AdminSettingsController;
@@ -166,6 +167,7 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {
+    Route::get('/getting-started', [AdminGettingStartedController::class, 'overview'])->middleware('permission:dashboard.read');
     Route::prefix('platform')->middleware('permission:platform.dashboard.view')->group(function () {
         Route::get('/overview', [PlatformAdminController::class, 'overview']);
         Route::get('/workspaces/overview', [WorkspaceManagementController::class, 'overview'])->middleware('permission:platform.workspaces.view');
