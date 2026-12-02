@@ -294,17 +294,43 @@ class ClientPortalController extends Controller
     {
         $clientIds = $this->clientIds($request);
         $organizations = Client::whereIn('id', $clientIds)->get(['id', 'identifier', 'full_name', 'company_id', 'status']);
+        $tickets = DB::table('support_tickets')->whereIn('client_id', $clientIds);
+        $stats = ['total' => (clone $tickets)->count()];
+        foreach (['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support', 'resolved', 'closed'] as $status) $stats[$status] = (clone $tickets)->where('status', $status)->count();
 
         return response()->json([
-            'data' => DB::table('support_tickets')->whereIn('client_id', $clientIds)->latest()->paginate($this->perPage($request)),
+            'data' => $tickets->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))->when($request->filled('priority'), fn ($query) => $query->where('priority', $request->string('priority')))->when($request->filled('category'), fn ($query) => $query->where('category', $request->string('category')))->when($request->filled('search'), function ($query) use ($request): void { $term = '%'.$request->string('search').'%'; $query->where(fn ($nested) => $nested->where('number', 'like', $term)->orWhere('subject', 'like', $term)); })->latest()->paginate($this->perPage($request)),
             'membership' => $this->membershipSummary($request->user(), $clientIds),
             'organizations' => $organizations,
+            'stats' => $stats,
         ]);
+    }
+
+    public function ticket(Request $request, int $id)
+    {
+        $ticket = DB::table('support_tickets')->whereIn('client_id', $this->clientIds($request))->where('id', $id)->first();
+        abort_unless($ticket, 404);
+        return response()->json(['data' => $ticket, 'replies' => DB::table('support_ticket_replies')->join('users', 'users.id', '=', 'support_ticket_replies.user_id')->where('ticket_id', $id)->where('is_internal', false)->orderBy('support_ticket_replies.created_at')->get(['support_ticket_replies.id', 'support_ticket_replies.body', 'support_ticket_replies.created_at', 'users.name as sender_name'])]);
+    }
+
+    public function replyToTicket(Request $request, int $id)
+    {
+        $data = $request->validate(['body' => ['required', 'string', 'max:10000']]);
+        $ticket = DB::table('support_tickets')->whereIn('client_id', $this->clientIds($request))->where('id', $id)->first();
+        abort_unless($ticket, 404);
+        abort_if($ticket->status === 'closed', 422, 'Closed tickets cannot receive replies. Reopen the ticket through the support team.');
+        $reply = DB::transaction(function () use ($data, $id, $ticket, $request) {
+            $replyId = DB::table('support_ticket_replies')->insertGetId(['ticket_id' => $id, 'user_id' => $request->user()->id, 'body' => $data['body'], 'is_internal' => false, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('support_tickets')->where('id', $id)->update(['status' => in_array($ticket->status, ['waiting_for_customer', 'resolved'], true) ? 'in_progress' : $ticket->status, 'updated_at' => now()]);
+            if (DB::getSchemaBuilder()->hasTable('support_ticket_activity_logs')) DB::table('support_ticket_activity_logs')->insert(['ticket_id' => $id, 'user_id' => $request->user()->id, 'event' => 'customer_reply_sent', 'metadata' => json_encode([]), 'created_at' => now(), 'updated_at' => now()]);
+            return DB::table('support_ticket_replies')->find($replyId);
+        });
+        return response()->json(['data' => $reply], 201);
     }
 
     public function createTicket(Request $request)
     {
-        $data = $request->validate(['subject' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:10000'], 'category' => ['nullable', 'in:general,technical,project,marketing,billing,payment,subscription,account'], 'priority' => ['nullable', 'in:low,normal,high,urgent'], 'client_id' => ['nullable', 'integer']]);
+        $data = $request->validate(['subject' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:10000'], 'category' => ['nullable', 'in:general,technical,account,website,project,marketing,billing,payment,subscription'], 'priority' => ['nullable', 'in:low,normal,high,urgent'], 'client_id' => ['nullable', 'integer']]);
         $clientIds = $this->clientIds($request);
         abort_if($clientIds->count() > 1 && ! $request->filled('client_id'), 422, 'Select the client organization for this ticket.');
         $clientId = $request->filled('client_id') ? $clientIds->first(fn ($id) => (int) $id === (int) $data['client_id']) : $clientIds->first();

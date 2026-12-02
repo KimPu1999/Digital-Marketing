@@ -165,6 +165,8 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
     Route::post('/approvals/{id}/decision', [ClientPortalController::class, 'decideApproval'])->whereNumber('id');
     Route::get('/support-tickets', [ClientPortalController::class, 'tickets']);
     Route::post('/support-tickets', [ClientPortalController::class, 'createTicket']);
+    Route::get('/support-tickets/{id}', [ClientPortalController::class, 'ticket'])->whereNumber('id');
+    Route::post('/support-tickets/{id}/replies', [ClientPortalController::class, 'replyToTicket'])->middleware('throttle:public-leads')->whereNumber('id');
 });
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(function () {

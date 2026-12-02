@@ -119,6 +119,24 @@ class PhaseNineClientPortalTest extends TestCase
             ->assertCreated()->assertJsonPath('data.client_id', $second->id);
     }
 
+    public function test_customer_can_read_and_reply_to_only_authorized_support_ticket(): void
+    {
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $otherCustomer = User::factory()->create(['email_verified_at' => now()]);
+        $otherCustomer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $client = Client::create(['identifier' => 'CLI-DETAIL01', 'full_name' => 'Detail client', 'user_id' => $customer->id, 'membership_verified_at' => now(), 'status' => 'active']);
+        $otherClient = Client::create(['identifier' => 'CLI-DETAIL02', 'full_name' => 'Other detail client', 'user_id' => $otherCustomer->id, 'membership_verified_at' => now(), 'status' => 'active']);
+        $ticket = DB::table('support_tickets')->insertGetId(['number' => 'TKT-DETAIL01', 'client_id' => $client->id, 'user_id' => $customer->id, 'subject' => 'Details', 'description' => 'Need details', 'category' => 'general', 'priority' => 'normal', 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+        $otherTicket = DB::table('support_tickets')->insertGetId(['number' => 'TKT-DETAIL02', 'client_id' => $otherClient->id, 'user_id' => $otherCustomer->id, 'subject' => 'Other', 'description' => 'Other details', 'category' => 'general', 'priority' => 'normal', 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/support-tickets')->assertOk()->assertJsonPath('stats.total', 1)->assertJsonPath('stats.open', 1);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/support-tickets/'.$ticket)->assertOk()->assertJsonPath('data.number', 'TKT-DETAIL01');
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/support-tickets/'.$otherTicket)->assertNotFound();
+        $this->actingAs($customer, 'sanctum')->postJson('/api/client/support-tickets/'.$ticket.'/replies', ['body' => 'Here is more information.'])->assertCreated();
+        $this->assertDatabaseHas('support_ticket_replies', ['ticket_id' => $ticket, 'user_id' => $customer->id, 'body' => 'Here is more information.', 'is_internal' => false]);
+    }
+
     public function test_agency_can_assign_and_share_a_service_without_exposing_it_to_other_clients(): void
     {
         $admin = User::factory()->create(['email_verified_at' => now()]);

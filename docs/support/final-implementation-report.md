@@ -6,6 +6,7 @@ The existing customer support ticket API and membership authorization were prese
 
 ## Implemented
 
+- Customer support center at `/portal/support` with membership contract validation, status panel, organization selection, KPIs, filters, pagination, ticket detail, customer replies, and refresh action.
 - Customer URL: `/portal/support`
 - Admin URL: `/admin/support`
 - Admin ticket dashboard, filters, pagination, ticket detail, assignment, priority, status, customer replies, and internal notes.
@@ -13,6 +14,7 @@ The existing customer support ticket API and membership authorization were prese
 - Tenant-aware admin filtering when the signed-in administrator has a `company_id`.
 - Activity audit records in `support_ticket_activity_logs`.
 - Internal notes remain marked `is_internal` and are not returned by the customer ticket endpoint.
+- Website is an accepted customer ticket category.
 
 ## Files modified
 
@@ -22,6 +24,13 @@ The existing customer support ticket API and membership authorization were prese
 - `frontend/src/components/admin-support.tsx`
 - `frontend/src/app/admin/support/page.tsx`
 - `frontend/src/components/admin-shell.tsx`
+- `frontend/src/components/client-portal.tsx`
+- `backend/app/Http/Controllers/Api/ClientPortalController.php`
+- `backend/tests/Feature/PhaseNineClientPortalTest.php`
+- `docs/support/support-center-audit.md`
+- `docs/support/api-integration.md`
+- `docs/support/security-verification.md`
+- `docs/support/test-results.md`
 
 ## API routes
 
@@ -39,10 +48,11 @@ All admin routes require administrator authentication and the existing CRM read/
 
 - Frontend ESLint: passed with two pre-existing warnings in `finance-group.tsx`.
 - TypeScript check: passed.
-- Frontend diff check: passed.
-- Laravel/browser/database end-to-end verification: not run in this environment; PHP/Laravel service availability and isolated database credentials were not available. No screenshots are claimed.
+- Frontend contract checks and production build: passed.
+- Laravel `PhaseNineClientPortalTest`: 9 passed, 53 assertions.
+- Browser/database end-to-end verification: no browser automation runtime was available; no screenshots are claimed.
 
 ## Remaining blockers
 
 - Private attachment upload/download and email notifications are not added because the repository has no support attachment or notification workflow to safely reuse.
-- Run migrations and the Laravel feature suite against an isolated database before deployment.
+- Run the activity-log migration and the complete Laravel suite against the deployment database before release.
