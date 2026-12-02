@@ -16,13 +16,14 @@ use App\Models\MarketingCampaign;
 use App\Models\MarketingReport;
 use App\Models\Project;
 use App\Services\FinanceMoney;
+use App\Services\ClientContextService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ClientPortalController extends Controller
 {
-    public function __construct(private readonly FinanceMoney $money) {}
+    public function __construct(private readonly FinanceMoney $money, private readonly ClientContextService $clientContext) {}
 
     public function dashboard(Request $request)
     {
@@ -32,6 +33,10 @@ class ClientPortalController extends Controller
         $invoices = FinanceInvoice::whereIn('client_id', $ids)->whereNotIn('status', ['draft', 'void']);
         $subscriptions = FinanceSubscription::whereIn('client_id', $ids)->whereIn('status', ['active', 'trialing']);
         $payments = FinancePayment::whereIn('client_id', $ids)->where('status', 'confirmed');
+        $services = FinanceSubscription::whereIn('client_id', $ids)->where('client_visible', true)->whereIn('status', ['active', 'trialing']);
+        $orders = DB::table('finance_orders')->whereIn('client_id', $ids);
+        $documents = DB::table('project_documents')->whereIn('project_id', (clone $projects)->pluck('id'))->where('visibility', 'customer');
+        $reports = MarketingReport::whereIn('client_id', $ids)->where('status', 'published');
         $campaignIds = (clone $campaigns)->pluck('id');
         $campaignMetrics = DB::table('campaign_metrics')->whereIn('campaign_id', $campaignIds)->select(['metric', 'currency', DB::raw('SUM(value) as value'), DB::raw('MAX(synchronized_at) as last_synchronized_at')])->groupBy('metric', 'currency')->get();
         $outstanding = (clone $invoices)->selectRaw('currency, SUM(total - paid_amount - credit_amount) AS total')->groupBy('currency')->get()->mapWithKeys(fn ($row): array => [$row->currency => (float) $row->total]);
@@ -39,7 +44,7 @@ class ClientPortalController extends Controller
 
         return response()->json(['data' => [
             'membership' => $this->membershipSummary($request->user(), $ids),
-            'counts' => ['projects' => (clone $projects)->count(), 'active_projects' => (clone $projects)->whereIn('status', ['planning', 'active', 'in_review'])->count(), 'campaigns' => (clone $campaigns)->whereNotIn('status', ['draft', 'archived'])->count(), 'pending_approvals' => DB::table('client_approval_requests')->whereIn('client_id', $ids)->where('status', 'pending')->count(), 'open_tickets' => DB::table('support_tickets')->whereIn('client_id', $ids)->whereIn('status', ['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support'])->count(), 'outstanding_invoices' => (clone $invoices)->whereIn('status', ['issued', 'partially_paid', 'overdue'])->count(), 'confirmed_payments' => (clone $payments)->count()],
+            'counts' => ['projects' => (clone $projects)->count(), 'active_projects' => (clone $projects)->whereIn('status', ['planning', 'active', 'in_review'])->count(), 'campaigns' => (clone $campaigns)->whereNotIn('status', ['draft', 'archived'])->count(), 'active_services' => (clone $services)->count(), 'orders' => (clone $orders)->count(), 'shared_documents' => (clone $documents)->count(), 'published_reports' => (clone $reports)->count(), 'pending_approvals' => DB::table('client_approval_requests')->whereIn('client_id', $ids)->where('status', 'pending')->count(), 'open_tickets' => DB::table('support_tickets')->whereIn('client_id', $ids)->whereIn('status', ['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support'])->count(), 'outstanding_invoices' => (clone $invoices)->whereIn('status', ['issued', 'partially_paid', 'overdue'])->count(), 'confirmed_payments' => (clone $payments)->count()],
             'projects' => (clone $projects)->select(['id', 'identifier', 'name', 'status', 'start_date', 'expected_end_date', 'customer_summary'])->withCount('milestones')->latest()->limit(5)->get(),
             'invoices' => (clone $invoices)->select(['id', 'number', 'currency', 'total', 'paid_amount', 'credit_amount', 'status', 'due_date'])->latest()->limit(5)->get(),
             'subscriptions' => (clone $subscriptions)->select(['id', 'number', 'currency', 'amount', 'billing_frequency', 'status', 'next_billing_at'])->latest()->limit(5)->get(),
@@ -117,12 +122,12 @@ class ClientPortalController extends Controller
     {
         $project = $this->visibleProjects($this->clientIds($request))->whereKey($id)->firstOrFail();
 
-        return response()->json(['data' => $project->load(['milestones', 'deliverables.versions', 'documents', 'approvals'])]);
+        return response()->json(['data' => $project->load(['milestones', 'deliverables' => fn ($query) => $query->where('customer_visible', true)->with('versions'), 'documents' => fn ($query) => $query->where('visibility', 'customer'), 'approvals'])]);
     }
 
     public function campaigns(Request $request)
     {
-        $query = MarketingCampaign::whereIn('client_id', $this->clientIds($request))->whereNotIn('status', ['draft', 'archived'])->with(['objectives', 'channels'])->latest();
+        $query = MarketingCampaign::whereIn('client_id', $this->clientIds($request))->whereNotIn('status', ['draft', 'archived'])->select(['id', 'client_id', 'project_id', 'name', 'campaign_type', 'status', 'start_date', 'end_date', 'customer_summary', 'objectives', 'channels'])->with(['objectives', 'channels'])->latest();
 
         return response()->json(['data' => $query->paginate($this->perPage($request))]);
     }
@@ -294,6 +299,7 @@ class ClientPortalController extends Controller
     {
         $data = $request->validate(['subject' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:10000'], 'category' => ['nullable', 'in:general,technical,project,marketing,billing,payment,subscription,account'], 'priority' => ['nullable', 'in:low,normal,high,urgent']]);
         $clientId = $this->clientIds($request)->first();
+        abort_unless($clientId, 403, 'An active client membership is required before creating a support ticket.');
         $ticket = DB::table('support_tickets')->insertGetId($data + ['number' => 'TKT-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'client_id' => $clientId, 'user_id' => $request->user()->id, 'status' => 'open', 'category' => $data['category'] ?? 'general', 'priority' => $data['priority'] ?? 'normal', 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(['data' => DB::table('support_tickets')->find($ticket)], 201);
@@ -301,12 +307,7 @@ class ClientPortalController extends Controller
 
     private function clientIds(Request $request)
     {
-        $user = $request->user();
-        abort_if(! $user || ! $user->isActive() || $user->isAdministrator(), 403, 'This account is not authorized for the client portal.');
-        $membershipIds = DB::table('client_memberships')->where('user_id', $user->id)->where('status', 'active')->pluck('client_id');
-        $legacyIds = Client::where('user_id', $user->id)->whereNotNull('membership_verified_at')->pluck('id');
-
-        return $membershipIds->merge($legacyIds)->unique()->values();
+        return $this->clientContext->resolve($request)['client_ids'];
     }
 
     private function visibleProjects($clientIds)
