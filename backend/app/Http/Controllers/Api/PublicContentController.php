@@ -28,7 +28,11 @@ class PublicContentController extends Controller
 {
     public function services(Request $request)
     {
-        return $this->collection($request, Service::query()->where('status', 'published')->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now())), ServiceResource::class, ['category'], ['title', 'short_title', 'description']);
+        $query = Service::query()->where('status', 'published')->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()));
+        if ($request->filled('category')) {
+            $query->whereHas('category', fn ($category) => $category->where('slug', $request->query('category'))->where('status', 'published'));
+        }
+        return $this->collection($request, $query, ServiceResource::class, ['category'], ['title', 'short_title', 'description']);
     }
 
     public function service(string $slug)
@@ -38,7 +42,7 @@ class PublicContentController extends Controller
 
     public function serviceCategories(Request $request)
     {
-        return $this->collection($request, ServiceCategory::query()->where('status', 'published'), ServiceCategoryResource::class, ['services' => fn ($query) => $query->where('status', 'published')], ['name', 'description']);
+        return $this->collection($request, ServiceCategory::query()->where('status', 'published'), ServiceCategoryResource::class, ['services' => fn ($query) => $query->where('status', 'published')->where(fn ($published) => $published->whereNull('published_at')->orWhere('published_at', '<=', now()))->orderBy('title')], ['name', 'description']);
     }
 
     public function packages(Request $request)

@@ -6,6 +6,7 @@ use App\Models\Package;
 use App\Models\PackageFeature;
 use App\Models\Role;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,6 +63,18 @@ class PhaseThreeApiTest extends TestCase
 
         $this->getJson('/api/content/services?search=Visible&per_page=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'visible-service');
         $this->getJson('/api/content/services?search=Hidden')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_public_service_catalog_scopes_categories_and_future_publication(): void
+    {
+        $category = ServiceCategory::create(['name' => 'Search', 'slug' => 'search', 'status' => 'published']);
+        Service::create(['service_category_id' => $category->id, 'title' => 'Published search', 'slug' => 'published-search', 'description' => 'Visible', 'status' => 'published', 'published_at' => now()]);
+        Service::create(['service_category_id' => $category->id, 'title' => 'Future search', 'slug' => 'future-search', 'description' => 'Not visible yet', 'status' => 'published', 'published_at' => now()->addDay()]);
+        Service::create(['title' => 'Other service', 'slug' => 'other-service', 'description' => 'Other', 'status' => 'published', 'published_at' => now()]);
+
+        $this->getJson('/api/content/services?category=search')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'published-search');
+        $this->getJson('/api/content/service-categories')->assertOk()->assertJsonPath('data.0.services.0.slug', 'published-search')->assertJsonMissing(['future-search']);
+        $this->getJson('/api/content/services/future-search')->assertNotFound();
     }
 
     public function test_model_relationships_are_available(): void
