@@ -44,6 +44,8 @@ use App\Http\Controllers\Api\MarketingIntelligenceController;
 use App\Http\Controllers\Api\AiExecutiveDashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\MobileAuthController;
+use App\Http\Controllers\Api\PartnerController;
+use App\Http\Controllers\Api\AdminPartnerController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
 use App\Http\Controllers\Api\AdminSupportController;
@@ -64,6 +66,19 @@ Route::get('/health', static fn () => response()->json([
 Route::get('/health/live', static fn () => response()->json(['status' => 'ok']));
 Route::get('/health/ready', [AdminOperationsController::class, 'health']);
 Route::get('/tenant/branding', [AdminGrowthController::class, 'publicBranding']);
+
+Route::prefix('partner')->group(function (): void {
+    Route::post('/register', [PartnerController::class, 'register'])->middleware('throttle:public-leads');
+    Route::post('/login', [PartnerController::class, 'login'])->middleware('throttle:admin-login');
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/dashboard', [PartnerController::class, 'dashboard']);
+        Route::get('/agencies', [PartnerController::class, 'agencies']);
+        Route::get('/payout-accounts', [PartnerController::class, 'payoutAccounts']);
+        Route::post('/payout-accounts', [PartnerController::class, 'storePayoutAccount'])->middleware('throttle:public-leads');
+        Route::get('/payouts', [PartnerController::class, 'payouts']);
+        Route::post('/payouts', [PartnerController::class, 'requestPayout'])->middleware('throttle:public-leads');
+    });
+});
 
 Route::prefix('mobile/v1')->group(function () {
     Route::post('/auth/login', [MobileAuthController::class, 'login'])->middleware('throttle:admin-login');
@@ -892,6 +907,13 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
     Route::prefix('partners')->middleware('permission:partners.view')->group(function () {
         Route::get('/', [AdminGrowthController::class, 'partners']);
         Route::post('/', [AdminGrowthController::class, 'storePartner'])->middleware('permission:partners.manage');
+        Route::get('/applications', [AdminPartnerController::class, 'applications']);
+        Route::patch('/{partner}/status', [AdminPartnerController::class, 'status'])->middleware('permission:partners.approve');
+        Route::post('/{partner}/agencies', [AdminPartnerController::class, 'attachAgency'])->middleware('permission:partners.manage');
+        Route::post('/commission-ledger', [AdminPartnerController::class, 'recordCommission'])->middleware('permission:commissions.manage');
+        Route::get('/payouts', [AdminPartnerController::class, 'payouts'])->middleware('permission:payouts.approve');
+        Route::patch('/payout-accounts/{account}/status', [AdminPartnerController::class, 'payoutAccountStatus'])->middleware('permission:payouts.approve');
+        Route::patch('/payouts/{payout}/status', [AdminPartnerController::class, 'payoutStatus'])->middleware('permission:payouts.approve');
         Route::post('/referral-links', [AdminGrowthController::class, 'storeReferralLink'])->middleware('permission:referrals.manage');
         Route::post('/referral-links/{link}/events', [AdminGrowthController::class, 'recordReferralEvent'])->middleware('permission:referrals.manage');
     });

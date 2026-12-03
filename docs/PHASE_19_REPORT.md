@@ -1,29 +1,43 @@
-# Phase 19 — Security, Compliance, Data Governance & Disaster Recovery
+# Phase 19 — Enterprise Partner Platform Report
 
-## Delivered
+## Implemented
 
-Phase 19 extends the existing security identity foundation with a governed operational layer:
+This increment adds the backend vertical slice for partner onboarding and finance operations on top of the existing white-label foundation:
 
-- Secret-safe API credential lifecycle: hashed tokens, prefixes, scopes, expiry, revocation, and audit events. The raw token is returned only at creation.
-- Privacy request register for access, export, rectification, deletion, restriction, and objection workflows, with due dates and completion state.
-- Compliance control and evidence register with framework/control keys, owners, status, evidence references, checksums, and timestamps.
-- Security risk register with validated likelihood/impact values and calculated risk score.
-- Data inventory with system ownership, classification, lawful-basis, processing-purpose, retention, and lifecycle status.
-- Disaster recovery plans with RTO/RPO targets, runbook text, review dates, and scheduled recovery drills.
-- Security Center navigation for API credentials, privacy requests, compliance controls, risks, data inventory, and recovery plans.
+- Public partner registration with agreement/privacy capture and email verification notification.
+- Partner login using a scoped Sanctum bearer token (`partner` ability).
+- Admin partner application review and lifecycle transitions.
+- Partner-to-client agency attribution.
+- Confirmed-payment commission ledger entries with holding periods, currency, idempotency keys, and evidence.
+- Partner dashboard balances for pending, available, paid, and reversed amounts.
+- Payout destinations that retain only a masked reference and hash of the submitted destination.
+- Finance verification and partner payout requests with transactional available-balance reservation.
+- Admin payout state transitions and audit logging for partner status changes.
 
-## API and permissions
+## API surface
 
-Governance endpoints are under `/api/admin/security/governance` and use the existing administrator and security dashboard gates plus dedicated permissions:
+Public: `/api/partner/register`, `/api/partner/login`.
 
-`security.credentials.manage`, `security.privacy.manage`, `security.compliance.manage`, `security.risk.manage`, `security.data.manage`, and `security.dr.manage`.
+Partner bearer routes: `/api/partner/dashboard`, `/api/partner/agencies`, `/api/partner/payout-accounts`, `/api/partner/payouts`.
 
-## Verification
+Admin routes: `/api/admin/partners/applications`, partner status and agency actions, `/api/admin/partners/commission-ledger`, payout listing, payout-account verification, and payout state transitions.
 
-- Focused Phase 19 feature tests: 3 passed, 17 assertions.
-- Migration dry-run completed successfully.
-- PHP syntax checks passed for the new controller, migration, and routes.
+## Security and integrity controls
 
-## Deliberate limitations
+- Partner workspace endpoints require a live bearer token with the `partner` ability and an approved/active partner record.
+- Commission recording requires a confirmed finance payment and an attributed/active agency relationship.
+- Repeated commission submissions are safely returned by idempotency key.
+- Payout requests require a verified destination and are checked under database locks against outstanding requests.
+- Raw payout destinations are not returned or stored in plaintext.
 
-This phase records and governs security operations; it does not claim that an external backup provider, SIEM, WebAuthn provider, KMS, DLP engine, or notification provider is configured. Existing backup records remain honest provider/status records, and recovery drills are scheduled metadata until an environment-specific runbook executor is connected. Automated retention deletion, cloud restore execution, and formal regulatory certification remain deployment work.
+## Explicit readiness boundary
+
+This is not a claim that the complete Phase 19 enterprise product is production-ready. The following remain follow-up work:
+
+- Partner staff membership/RBAC beyond the partner owner.
+- Reseller plan/catalog/pricing and agreement-version management.
+- Automated commission release jobs, refund/chargeback reversals, reconciliation, and tax reporting.
+- Live payout-provider execution and settlement reconciliation.
+- Full partner web/mobile workspaces and white-label tenant administration UI.
+- DNS routing, certificate provisioning, and live domain/SSL verification.
+- Operational deployment runbooks, backups, observability, and external security review.
