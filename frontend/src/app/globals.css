@@ -93,10 +93,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .bg-background { background-color: var(--background); }
 .bg-surface, .bg-card { background-color: var(--surface); }
 .bg-surface-elevated { background-color: var(--surface-elevated); }
+.bg-muted { background-color: var(--muted); }
 .bg-sidebar { background-color: var(--sidebar); }
+.bg-sidebar-active { background-color: var(--sidebar-active); }
 .bg-header { background-color: var(--header); }
 .text-foreground { color: var(--foreground); }
 .text-muted-foreground { color: var(--muted-foreground); }
+.text-sidebar-active-foreground { color: var(--sidebar-active-foreground); }
 .border-border { border-color: var(--border); }
 
 [data-theme="dark"] .bg-white { background-color: var(--surface); }
