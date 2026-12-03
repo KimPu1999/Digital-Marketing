@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\EmployeeDashboardController;
 use App\Http\Controllers\Api\MarketingIntelligenceController;
 use App\Http\Controllers\Api\AiExecutiveDashboardController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\MobileAuthController;
 use App\Http\Controllers\Api\AnalyticsTrackingController;
 use App\Http\Controllers\Api\ClientPortalController;
 use App\Http\Controllers\Api\AdminSupportController;
@@ -63,6 +64,16 @@ Route::get('/health', static fn () => response()->json([
 Route::get('/health/live', static fn () => response()->json(['status' => 'ok']));
 Route::get('/health/ready', [AdminOperationsController::class, 'health']);
 Route::get('/tenant/branding', [AdminGrowthController::class, 'publicBranding']);
+
+Route::prefix('mobile/v1')->group(function () {
+    Route::post('/auth/login', [MobileAuthController::class, 'login'])->middleware('throttle:admin-login');
+    Route::get('/app-config', [MobileAuthController::class, 'config']);
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/me', [MobileAuthController::class, 'me']);
+        Route::post('/auth/logout', [MobileAuthController::class, 'logout']);
+        Route::get('/workspaces', [MobileAuthController::class, 'workspaces']);
+    });
+});
 
 Route::post('/performance/web-vitals', [AdminPerformanceController::class, 'recordWebVitals'])->middleware('throttle:performance-web-vitals');
 
