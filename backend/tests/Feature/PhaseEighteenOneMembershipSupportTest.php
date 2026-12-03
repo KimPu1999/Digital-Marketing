@@ -52,6 +52,21 @@ class PhaseEighteenOneMembershipSupportTest extends TestCase
             ->assertJsonPath('data.total', 0);
     }
 
+    public function test_membership_diagnostic_returns_authoritative_reason_and_authorized_organizations(): void
+    {
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $client = Client::create(['identifier' => 'CLI-DIAG01', 'full_name' => 'Diagnostic client', 'status' => 'active']);
+        DB::table('client_memberships')->insert(['client_id' => $client->id, 'user_id' => $customer->id, 'role' => 'viewer', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/membership')
+            ->assertOk()
+            ->assertJsonPath('account.id', $customer->id)
+            ->assertJsonPath('membership.eligibility_reason_code', 'MEMBERSHIP_PENDING')
+            ->assertJsonPath('capabilities.can_create_tickets', false)
+            ->assertJsonPath('organizations', []);
+    }
+
     public function test_authorized_admin_activation_records_lifecycle_metadata_and_history(): void
     {
         $admin = User::factory()->create(['email_verified_at' => now()]);

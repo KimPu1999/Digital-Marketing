@@ -160,6 +160,7 @@ Route::prefix('client')->middleware('auth:sanctum')->group(function () {
     Route::get('/settings', [ClientPortalController::class, 'settings']);
     Route::put('/settings', [ClientPortalController::class, 'updateSettings']);
     Route::get('/memberships', [ClientPortalController::class, 'memberships']);
+    Route::get('/membership', [ClientPortalController::class, 'membership']);
     Route::get('/services', [ClientPortalController::class, 'services']);
     Route::get('/services/{id}', [ClientPortalController::class, 'service'])->whereNumber('id');
     Route::get('/orders', [ClientPortalController::class, 'orders']);

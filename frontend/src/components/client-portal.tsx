@@ -12,7 +12,7 @@ import { useOverlayLifecycle } from "@/components/modal";
 
 type Envelope<T> = { data: T };
 type Dashboard = { membership: { has_membership: boolean; client_count: number; email_verified: boolean }; counts: Record<string, number>; projects: Array<{ id: number; name: string; status: string; expected_end_date?: string }>; invoices: Array<{ number: string; currency: string; total: string; paid_amount: string; status: string; due_date?: string }>; subscriptions: Array<{ number: string; currency: string; amount: string; billing_frequency: string; next_billing_at?: string }>; financial: { outstanding_by_currency: Record<string, number>; confirmed_by_currency: Record<string, number> }; analytics: Array<{ metric: string; currency: string; value: number; last_synchronized_at: string | null }> };
-type MembershipSummary = { has_membership: boolean; client_count: number; email_verified: boolean; status?: string; counts?: Record<string, number>; can_create_tickets?: boolean; eligibility_reason?: string | null };
+type MembershipSummary = { has_membership: boolean; client_count: number; email_verified: boolean; status?: string; counts?: Record<string, number>; can_create_tickets?: boolean; eligibility_reason_code?: string; eligibility_reason?: string | null };
 type SupportOrganization = { id: number; identifier: string; full_name: string };
 type SupportPaginator = { data: unknown[]; current_page?: number; last_page?: number; per_page?: number; total?: number };
 type SupportStats = { total: number; open: number; in_progress: number; waiting_for_customer: number; waiting_for_support: number; resolved: number; closed: number };
@@ -44,7 +44,7 @@ export function ClientPortalPage({ view = "dashboard", projectId, orderId, servi
 function PortalView({ view, projectId, orderId, serviceId }: { view: string; projectId?: string; orderId?: string; serviceId?: string }) {
   const [data, setData] = useState<unknown>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [revision, setRevision] = useState(0);
   const path = view === "dashboard" ? "/client/dashboard" : view === "project-detail" ? `/client/projects/${projectId}` : view === "order-detail" ? `/client/orders/${orderId}` : view === "service-detail" ? `/client/services/${serviceId}` : `/client/${view === "support" ? "support-tickets" : view}`;
-  const refreshSupport = useCallback(async (query = "") => { const response = await clientGet<SupportResponse>(`/client/support-tickets${query ? `?${query}` : ""}`); setData(response); return response; }, []);
+  const refreshSupport = useCallback(async (query = "") => { const [membership, response] = await Promise.all([clientGet<{ membership: MembershipSummary; organizations: SupportOrganization[]; capabilities?: { can_create_tickets: boolean } }>("/client/membership"), clientGet<SupportResponse>(`/client/support-tickets${query ? `?${query}` : ""}`)]); const merged = { ...response, membership: membership.membership, organizations: membership.organizations, capabilities: membership.capabilities ?? response.capabilities }; setData(merged); return merged; }, []);
   useEffect(() => { clientGet<Envelope<unknown>>(path).then((response) => setData(view === "support" ? response : response.data)).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to load this workspace.")).finally(() => setLoading(false)); }, [path, view, revision]);
   useEffect(() => { if (view !== "support" || loading) return; const refresh = window.setInterval(() => { void refreshSupport().catch(() => undefined); }, 5000); return () => window.clearInterval(refresh); }, [loading, refreshSupport, view]);
   if (loading) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading workspace…</div>;
@@ -142,6 +142,8 @@ function SupportView({ data, onRefresh }: { data: unknown; onRefresh: (query?: s
   const payload = parsed.response;
   const rows = recordRows(payload?.data.data);
   const hasMembership = payload?.membership.has_membership === true && (payload?.capabilities?.can_create_tickets ?? payload?.membership.can_create_tickets ?? false);
+  const membershipCode = payload?.membership.eligibility_reason_code ?? (hasMembership ? "ELIGIBLE" : "MEMBERSHIP_MISSING");
+  const membershipMessage: Record<string, string> = { MEMBERSHIP_MISSING: "An agency administrator must activate your client membership before you can create a support ticket.", MEMBERSHIP_PENDING: "Your client membership is pending agency activation.", MEMBERSHIP_SUSPENDED: "Your client membership is suspended. Contact your agency administrator.", MEMBERSHIP_REVOKED: "Your client membership was revoked. Contact your agency administrator.", ACCOUNT_RESTRICTED: "Your account must be active and verified before support access is available.", ORGANIZATION_REQUIRED: "Select an authorized client organization before creating a support ticket.", SUPPORT_PERMISSION_MISSING: "Your client membership does not include support access.", SUPPORT_DISABLED: "Support is currently disabled for this workspace." };
   const organizations = payload?.organizations ?? [];
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");

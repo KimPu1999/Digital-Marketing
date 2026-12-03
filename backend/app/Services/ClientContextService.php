@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
+use App\Models\Client;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -31,5 +31,18 @@ final class ClientContextService
             'current_client_id' => $requested ?: $ids->first(),
             'membership' => $this->memberships->summary($user, $ids),
         ];
+    }
+
+    /** @return array<int, array{id:int, identifier:string, full_name:string, status:string}> */
+    public function organizations(array $context): array
+    {
+        return Client::query()->whereIn('id', $context['client_ids'])
+            ->get(['id', 'identifier', 'full_name', 'status'])
+            ->map(fn (Client $client): array => [
+                'id' => $client->id,
+                'identifier' => $client->identifier,
+                'full_name' => $client->full_name,
+                'status' => $client->status,
+            ])->values()->all();
     }
 }

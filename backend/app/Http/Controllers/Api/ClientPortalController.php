@@ -61,6 +61,19 @@ class ClientPortalController extends Controller
         return new UserResource($request->user()->load('roles'));
     }
 
+    public function membership(Request $request)
+    {
+        $context = $this->clientContext->resolve($request);
+
+        return response()->json([
+            'account' => ['id' => $context['user']->id, 'status' => $context['user']->status, 'email_verified' => $context['user']->hasVerifiedEmail()],
+            'membership' => $context['membership'],
+            'organizations' => $this->clientContext->organizations($context),
+            'selected_organization_id' => $context['current_client_id'],
+            'capabilities' => ['can_create_tickets' => $context['membership']['can_create_tickets']],
+        ]);
+    }
+
     public function updateProfile(Request $request)
     {
         $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'phone' => ['nullable', 'string', 'max:50'], 'company_name' => ['nullable', 'string', 'max:255'], 'timezone' => ['required', 'timezone'], 'language' => ['required', 'string', 'max:10']]);
@@ -317,14 +330,14 @@ class ClientPortalController extends Controller
     {
         $context = $this->clientContext->resolve($request);
         $clientIds = $this->clientIds($request);
-        $organizations = Client::whereIn('id', $clientIds)->get(['id', 'identifier', 'full_name', 'company_id', 'status']);
+        $organizations = $this->clientContext->organizations($context);
         $tickets = DB::table('support_tickets')->whereIn('client_id', $clientIds);
         $stats = ['total' => (clone $tickets)->count()];
         foreach (['open', 'in_progress', 'waiting_for_customer', 'waiting_for_support', 'resolved', 'closed'] as $status) $stats[$status] = (clone $tickets)->where('status', $status)->count();
 
         return response()->json([
             'data' => $tickets->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))->when($request->filled('priority'), fn ($query) => $query->where('priority', $request->string('priority')))->when($request->filled('category'), fn ($query) => $query->where('category', $request->string('category')))->when($request->filled('search'), function ($query) use ($request): void { $term = '%'.$request->string('search').'%'; $query->where(fn ($nested) => $nested->where('number', 'like', $term)->orWhere('subject', 'like', $term)); })->latest()->paginate($this->perPage($request)),
-            'membership' => $this->membershipSummary($request->user(), $clientIds),
+            'membership' => $context['membership'],
             'organizations' => $organizations,
             'capabilities' => ['can_create_tickets' => $this->memberships->canCreateTicket($request->user(), (int) ($context['current_client_id'] ?? 0))],
             'stats' => $stats,

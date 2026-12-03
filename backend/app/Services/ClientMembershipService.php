@@ -62,22 +62,34 @@ final class ClientMembershipService
         }
 
         $state = $activeIds->isNotEmpty() ? self::ACTIVE : ($rows->pluck('status')->first() ?? 'missing');
-        $reason = match ($state) {
-            self::ACTIVE => null,
-            self::PENDING => 'Your client membership is pending agency activation.',
-            self::SUSPENDED => 'Your client membership is suspended. Contact your agency administrator.',
-            self::REVOKED => 'Your client membership was revoked. Contact your agency administrator.',
+        $emailVerified = $user->hasVerifiedEmail();
+        $reasonCode = match (true) {
+            ! $user->isActive() => 'ACCOUNT_RESTRICTED',
+            $state === self::PENDING => 'MEMBERSHIP_PENDING',
+            $state === self::SUSPENDED => 'MEMBERSHIP_SUSPENDED',
+            $state === self::REVOKED => 'MEMBERSHIP_REVOKED',
+            $state !== self::ACTIVE => 'MEMBERSHIP_MISSING',
+            ! $emailVerified => 'ACCOUNT_RESTRICTED',
+            default => 'ELIGIBLE',
+        };
+        $reason = match ($reasonCode) {
+            'MEMBERSHIP_PENDING' => 'Your client membership is pending agency activation.',
+            'MEMBERSHIP_SUSPENDED' => 'Your client membership is suspended. Contact your agency administrator.',
+            'MEMBERSHIP_REVOKED' => 'Your client membership was revoked. Contact your agency administrator.',
+            'ACCOUNT_RESTRICTED' => 'Your account must be active and verified before support access is available.',
+            'ELIGIBLE' => null,
             default => 'An agency administrator must activate your client membership before you can create a support ticket.',
         };
 
         return [
             'has_membership' => $activeIds->isNotEmpty(),
             'client_count' => $activeIds->count(),
-            'email_verified' => $user->hasVerifiedEmail(),
+            'email_verified' => $emailVerified,
             'status' => $state,
             'counts' => $counts,
-            'can_create_tickets' => $activeIds->isNotEmpty() && $user->hasVerifiedEmail(),
-            'eligibility_reason' => $activeIds->isNotEmpty() && $user->hasVerifiedEmail() ? null : $reason,
+            'can_create_tickets' => $reasonCode === 'ELIGIBLE',
+            'eligibility_reason_code' => $reasonCode,
+            'eligibility_reason' => $reason,
         ];
     }
 
