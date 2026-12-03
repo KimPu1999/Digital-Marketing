@@ -126,6 +126,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 [data-theme="dark"] .text-blue-700 { color: #93c5fd; }
 [data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select { background-color: var(--input); color: var(--foreground); border-color: var(--border); }
 
+.ns-modal-backdrop { background: rgb(2 6 23 / 0.52); animation: ns-modal-fade 160ms ease-out; }
+.ns-modal-panel { animation: ns-modal-rise 180ms ease-out; }
+@keyframes ns-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ns-modal-rise { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+[data-theme="dark"] .ns-modal-backdrop { background: rgb(2 6 23 / 0.72); }
+
 /* Keep the public navigation readable after the dark-theme utility overrides. */
 .public-site-header { background-color: var(--header); border-color: var(--border); color: var(--foreground); }
 .public-site-header .text-slate-950 { color: var(--foreground); }

@@ -8,6 +8,7 @@ import { clientGet, clientMutate } from "@/lib/client-api";
 import { UiValue } from "@/components/ui-value";
 import { ClientPortalLayout } from "@/components/client-portal-layout";
 import { WalletCards } from "lucide-react";
+import { useOverlayLifecycle } from "@/components/modal";
 
 type Envelope<T> = { data: T };
 type Dashboard = { membership: { has_membership: boolean; client_count: number; email_verified: boolean }; counts: Record<string, number>; projects: Array<{ id: number; name: string; status: string; expected_end_date?: string }>; invoices: Array<{ number: string; currency: string; total: string; paid_amount: string; status: string; due_date?: string }>; subscriptions: Array<{ number: string; currency: string; amount: string; billing_frequency: string; next_billing_at?: string }>; financial: { outstanding_by_currency: Record<string, number>; confirmed_by_currency: Record<string, number> }; analytics: Array<{ metric: string; currency: string; value: number; last_synchronized_at: string | null }> };
@@ -160,6 +161,8 @@ function SupportView({ data, onRefresh }: { data: unknown; onRefresh: (query?: s
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const closeOverlay = useCallback(() => { if (selectedId !== null) setSelectedId(null); else setShowNew(false); }, [selectedId]);
+  useOverlayLifecycle(showNew || selectedId !== null, closeOverlay, true);
   const statusLabels: Record<string, string> = { open: "Open", in_progress: "In progress", waiting_for_customer: "Waiting for you", waiting_for_support: "Waiting for support", resolved: "Resolved", closed: "Closed" };
   const stats = payload?.stats ?? { total: payload?.data.total ?? rows.length, open: rows.filter((row) => row.status === "open").length, in_progress: rows.filter((row) => row.status === "in_progress").length, waiting_for_customer: rows.filter((row) => row.status === "waiting_for_customer").length, waiting_for_support: rows.filter((row) => row.status === "waiting_for_support").length, resolved: rows.filter((row) => row.status === "resolved").length, closed: rows.filter((row) => row.status === "closed").length };
   const queryFor = (page = payload?.data.current_page ?? 1, overrides: Partial<{ search: string; status: string; priority: string; category: string }> = {}) => { const query = new URLSearchParams(); const values = { search, status: statusFilter, priority: priorityFilter, category: categoryFilter, ...overrides }; Object.entries(values).forEach(([key, value]) => { if (value) query.set(key, value); }); query.set("page", String(page)); return query.toString(); };
