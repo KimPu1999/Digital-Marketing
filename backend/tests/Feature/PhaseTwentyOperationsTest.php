@@ -34,4 +34,15 @@ class PhaseTwentyOperationsTest extends TestCase
         $this->actingAs($user, 'sanctum')->postJson('/api/admin/launch/approvals', ['environment' => 'staging', 'status' => 'approved', 'notes' => 'Approved after staging verification'])->assertCreated();
         $this->assertDatabaseHas('launch_approvals', ['environment' => 'staging', 'status' => 'approved']);
     }
+
+    public function test_admin_operations_resources_are_registered_under_the_admin_api_prefix(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+
+        foreach (['/api/admin/system/overview', '/api/admin/system/health', '/api/admin/system/feature-flags', '/api/admin/launch/readiness'] as $endpoint) {
+            $status = $this->actingAs($user, 'sanctum')->getJson($endpoint)->getStatusCode();
+            $this->assertContains($status, [200, 503], "Unexpected status for {$endpoint}: {$status}");
+        }
+    }
 }
