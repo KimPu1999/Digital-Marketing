@@ -14,6 +14,9 @@ class ClientMembership extends Model
     protected $casts = [
         'invited_at' => 'datetime',
         'verified_at' => 'datetime',
+        'activated_at' => 'datetime',
+        'suspended_at' => 'datetime',
+        'revoked_at' => 'datetime',
         'last_seen_at' => 'datetime',
     ];
 
@@ -25,6 +28,16 @@ class ClientMembership extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function inviter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invited_by');
+    }
+
+    public function activator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'activated_by');
     }
 
     public function company(): BelongsTo

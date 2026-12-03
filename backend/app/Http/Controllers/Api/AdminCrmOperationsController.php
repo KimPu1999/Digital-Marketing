@@ -196,7 +196,15 @@ class AdminCrmOperationsController extends Controller
 
             $now = now();
             $client->update(['user_id' => $customer->id, 'membership_verified_at' => $now]);
-            DB::table('client_memberships')->updateOrInsert(['client_id' => $client->id, 'user_id' => $customer->id], ['company_id' => $client->company_id, 'role' => $data['role'] ?? 'owner', 'status' => 'active', 'verified_at' => $now, 'updated_at' => $now, 'created_at' => $now]);
+            $membership = DB::table('client_memberships')->where(['client_id' => $client->id, 'user_id' => $customer->id])->first();
+            $membershipValues = ['company_id' => $client->company_id, 'role' => $data['role'] ?? 'owner', 'status' => 'active', 'verified_at' => $now, 'updated_at' => $now];
+            if (DB::getSchemaBuilder()->hasColumn('client_memberships', 'activated_by')) $membershipValues['activated_by'] = $request->user()->id;
+            if (DB::getSchemaBuilder()->hasColumn('client_memberships', 'activated_at')) $membershipValues['activated_at'] = $now;
+            if ($membership) {
+                DB::table('client_memberships')->where('id', $membership->id)->update($membershipValues);
+            } else {
+                DB::table('client_memberships')->insert($membershipValues + ['client_id' => $client->id, 'user_id' => $customer->id, 'created_at' => $now]);
+            }
             AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => Client::class, 'auditable_id' => $client->id, 'action' => 'crm.client_account_linked', 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => ['linked_user_id' => $customer->id, 'role' => $data['role'] ?? 'owner']]);
 
             return response()->json(['data' => $client->fresh('user')]);
@@ -225,7 +233,15 @@ class AdminCrmOperationsController extends Controller
             $membership = DB::table('client_memberships')->where(['client_id' => $client->id, 'user_id' => $userId])->lockForUpdate()->first();
             abort_unless($membership, 404, 'The client membership was not found.');
             $now = now();
-            DB::table('client_memberships')->where('id', $membership->id)->update(['status' => $data['status'], 'role' => $data['role'] ?? $membership->role, 'verified_at' => $data['status'] === 'active' ? ($membership->verified_at ?? $now) : null, 'updated_at' => $now]);
+            $values = ['status' => $data['status'], 'role' => $data['role'] ?? $membership->role, 'verified_at' => $data['status'] === 'active' ? ($membership->verified_at ?? $now) : null, 'updated_at' => $now];
+            if (DB::getSchemaBuilder()->hasColumn('client_memberships', 'activated_by')) $values['activated_by'] = $data['status'] === 'active' ? $request->user()->id : $membership->activated_by;
+            if (DB::getSchemaBuilder()->hasColumn('client_memberships', 'activated_at')) $values['activated_at'] = $data['status'] === 'active' ? ($membership->activated_at ?? $now) : $membership->activated_at;
+            if (DB::getSchemaBuilder()->hasColumn('client_memberships', 'suspended_at')) $values['suspended_at'] = $data['status'] === 'suspended' ? $now : null;
+            if (DB::getSchemaBuilder()->hasColumn('client_memberships', 'revoked_at')) $values['revoked_at'] = $data['status'] === 'revoked' ? $now : null;
+            DB::table('client_memberships')->where('id', $membership->id)->update($values);
+            if (DB::getSchemaBuilder()->hasTable('client_membership_status_histories') && $membership->status !== $data['status']) {
+                DB::table('client_membership_status_histories')->insert(['client_membership_id' => $membership->id, 'actor_id' => $request->user()->id, 'from_status' => $membership->status, 'to_status' => $data['status'], 'metadata' => json_encode(['role' => $data['role'] ?? $membership->role]), 'created_at' => $now, 'updated_at' => $now]);
+            }
             AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => Client::class, 'auditable_id' => $client->id, 'action' => 'crm.client_membership_'.$data['status'], 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => ['member_user_id' => $userId, 'role' => $data['role'] ?? $membership->role]]);
 
             return response()->json(['data' => DB::table('client_memberships as memberships')->join('users', 'users.id', '=', 'memberships.user_id')->where('memberships.id', $membership->id)->first(['memberships.*', 'users.name', 'users.email', 'users.status as user_status', 'users.email_verified_at'])]);

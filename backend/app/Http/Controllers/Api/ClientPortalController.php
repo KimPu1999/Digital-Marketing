@@ -17,13 +17,14 @@ use App\Models\MarketingReport;
 use App\Models\Project;
 use App\Services\FinanceMoney;
 use App\Services\ClientContextService;
+use App\Services\ClientMembershipService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ClientPortalController extends Controller
 {
-    public function __construct(private readonly FinanceMoney $money, private readonly ClientContextService $clientContext) {}
+    public function __construct(private readonly FinanceMoney $money, private readonly ClientContextService $clientContext, private readonly ClientMembershipService $memberships) {}
 
     public function dashboard(Request $request)
     {
@@ -85,10 +86,10 @@ class ClientPortalController extends Controller
 
     public function memberships(Request $request)
     {
-        $memberships = DB::table('client_memberships')->where('user_id', $request->user()->id)->where('status', 'active')->get();
+        $memberships = DB::table('client_memberships')->where('user_id', $request->user()->id)->orderBy('created_at')->get();
         $legacy = Client::where('user_id', $request->user()->id)->get(['id', 'identifier', 'full_name', 'company_id', 'membership_verified_at', 'status']);
 
-        return response()->json(['data' => ['memberships' => $memberships, 'linked_clients' => $legacy]]);
+        return response()->json(['data' => ['memberships' => $memberships, 'linked_clients' => $legacy], 'membership' => $this->memberships->summary($request->user())]);
     }
 
     public function projects(Request $request)
@@ -292,6 +293,7 @@ class ClientPortalController extends Controller
 
     public function tickets(Request $request)
     {
+        $context = $this->clientContext->resolve($request);
         $clientIds = $this->clientIds($request);
         $organizations = Client::whereIn('id', $clientIds)->get(['id', 'identifier', 'full_name', 'company_id', 'status']);
         $tickets = DB::table('support_tickets')->whereIn('client_id', $clientIds);
@@ -302,6 +304,7 @@ class ClientPortalController extends Controller
             'data' => $tickets->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))->when($request->filled('priority'), fn ($query) => $query->where('priority', $request->string('priority')))->when($request->filled('category'), fn ($query) => $query->where('category', $request->string('category')))->when($request->filled('search'), function ($query) use ($request): void { $term = '%'.$request->string('search').'%'; $query->where(fn ($nested) => $nested->where('number', 'like', $term)->orWhere('subject', 'like', $term)); })->latest()->paginate($this->perPage($request)),
             'membership' => $this->membershipSummary($request->user(), $clientIds),
             'organizations' => $organizations,
+            'capabilities' => ['can_create_tickets' => $this->memberships->canCreateTicket($request->user(), (int) ($context['current_client_id'] ?? 0))],
             'stats' => $stats,
         ]);
     }
@@ -336,6 +339,7 @@ class ClientPortalController extends Controller
         $clientId = $request->filled('client_id') ? $clientIds->first(fn ($id) => (int) $id === (int) $data['client_id']) : $clientIds->first();
         abort_if($request->filled('client_id') && ! $clientId, 403, 'The selected client organization is not part of your active membership.');
         abort_unless($clientId, 403, 'An active client membership is required before creating a support ticket.');
+        abort_unless($this->memberships->canCreateTicket($request->user(), (int) $clientId), 403, 'A verified customer account with an active client membership is required before creating a support ticket.');
         unset($data['client_id']);
         $ticket = DB::transaction(fn () => DB::table('support_tickets')->insertGetId($data + ['number' => 'TKT-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)), 'client_id' => $clientId, 'user_id' => $request->user()->id, 'status' => 'open', 'category' => $data['category'] ?? 'general', 'priority' => $data['priority'] ?? 'normal', 'created_at' => now(), 'updated_at' => now()]));
 
@@ -357,7 +361,7 @@ class ClientPortalController extends Controller
 
     private function membershipSummary($user, $ids): array
     {
-        return ['has_membership' => $ids->isNotEmpty(), 'client_count' => $ids->count(), 'email_verified' => $user->hasVerifiedEmail()];
+        return $this->memberships->summary($user, $ids);
     }
 
     private function perPage(Request $request): int

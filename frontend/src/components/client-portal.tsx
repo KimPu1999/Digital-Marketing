@@ -9,12 +9,12 @@ import { UiValue } from "@/components/ui-value";
 
 type Envelope<T> = { data: T };
 type Dashboard = { membership: { has_membership: boolean; client_count: number; email_verified: boolean }; counts: Record<string, number>; projects: Array<{ id: number; name: string; status: string; expected_end_date?: string }>; invoices: Array<{ number: string; currency: string; total: string; paid_amount: string; status: string; due_date?: string }>; subscriptions: Array<{ number: string; currency: string; amount: string; billing_frequency: string; next_billing_at?: string }>; financial: { outstanding_by_currency: Record<string, number>; confirmed_by_currency: Record<string, number> }; analytics: Array<{ metric: string; currency: string; value: number; last_synchronized_at: string | null }> };
-type MembershipSummary = { has_membership: boolean; client_count: number; email_verified: boolean };
+type MembershipSummary = { has_membership: boolean; client_count: number; email_verified: boolean; status?: string; counts?: Record<string, number>; can_create_tickets?: boolean; eligibility_reason?: string | null };
 type SupportOrganization = { id: number; identifier: string; full_name: string };
 type SupportPaginator = { data: unknown[]; current_page?: number; last_page?: number; per_page?: number; total?: number };
 type SupportStats = { total: number; open: number; in_progress: number; waiting_for_customer: number; waiting_for_support: number; resolved: number; closed: number };
 type SupportReply = { id: number; body: string; sender_name?: string; created_at: string };
-type SupportResponse = { data: SupportPaginator; membership: MembershipSummary; organizations: SupportOrganization[]; stats?: SupportStats };
+type SupportResponse = { data: SupportPaginator; membership: MembershipSummary; organizations: SupportOrganization[]; capabilities?: { can_create_tickets: boolean }; stats?: SupportStats };
 type Row = Record<string, unknown>;
 function recordRows(value: unknown): Row[] { return Array.isArray(value) ? value.filter((item): item is Row => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : []; }
 function parseSupportResponse(value: unknown): { response: SupportResponse | null; error: string | null } {
@@ -23,7 +23,7 @@ function parseSupportResponse(value: unknown): { response: SupportResponse | nul
   if (!candidate.data || typeof candidate.data !== "object" || !Array.isArray(candidate.data.data)) return { response: null, error: "The support API response is missing its ticket paginator." };
   if (!candidate.membership || typeof candidate.membership !== "object" || typeof candidate.membership.has_membership !== "boolean") return { response: null, error: "The support API response is missing valid membership metadata." };
   if (!Array.isArray(candidate.organizations)) return { response: null, error: "The support API response is missing authorized organizations." };
-  return { response: { data: candidate.data, membership: candidate.membership, organizations: candidate.organizations, stats: candidate.stats }, error: null };
+  return { response: { data: candidate.data, membership: candidate.membership, organizations: candidate.organizations, capabilities: candidate.capabilities, stats: candidate.stats }, error: null };
 }
 
 const nav = [{ href: "/dashboard", label: "Dashboard" }, { href: "/portal/services", label: "My services" }, { href: "/portal/orders", label: "My orders" }, { href: "/portal/projects", label: "My projects" }, { href: "/portal/campaigns", label: "Campaigns" }, { href: "/portal/analytics", label: "Analytics" }, { href: "/portal/reports", label: "Reports" }, { href: "/portal/documents", label: "Documents" }, { href: "/portal/quotations", label: "Quotations" }, { href: "/portal/contracts", label: "Contracts" }, { href: "/portal/invoices", label: "Invoices" }, { href: "/portal/payments", label: "Payments" }, { href: "/portal/payment-proofs", label: "Payment proofs" }, { href: "/portal/receipts", label: "Receipts" }, { href: "/portal/subscriptions", label: "Subscriptions" }, { href: "/portal/refunds", label: "Refunds" }, { href: "/portal/approvals", label: "Approvals" }, { href: "/portal/support", label: "Support" }, { href: "/account/profile", label: "Profile" }, { href: "/account/security", label: "Security" }];
@@ -105,7 +105,7 @@ function SupportView({ data, onRefresh }: { data: unknown; onRefresh: (query?: s
   const parsed = parseSupportResponse(data);
   const payload = parsed.response;
   const rows = recordRows(payload?.data.data);
-  const hasMembership = payload?.membership.has_membership === true;
+  const hasMembership = payload?.membership.has_membership === true && (payload?.capabilities?.can_create_tickets ?? payload?.membership.can_create_tickets ?? false);
   const organizations = payload?.organizations ?? [];
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
