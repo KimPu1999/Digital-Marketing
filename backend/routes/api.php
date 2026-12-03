@@ -339,6 +339,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::get('/lead-sources', [AdminCrmController::class, 'sources']);
         Route::get('/reports', [AdminCrmOperationsController::class, 'report']);
         Route::get('/inquiries', [AdminCrmOperationsController::class, 'inquiries']);
+        Route::get('/inquiries/{id}', [AdminCrmOperationsController::class, 'showInquiry'])->whereNumber('id');
         Route::get('/calendar', [AdminCrmOperationsController::class, 'calendar']);
         Route::get('/lead-scoring', [AdminCrmOperationsController::class, 'scoringRules']);
         Route::patch('/lead-scoring/{id}', [AdminCrmOperationsController::class, 'updateScoringRule'])->middleware('permission:crm.manage');

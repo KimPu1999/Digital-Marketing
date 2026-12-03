@@ -93,6 +93,21 @@ class AdminCrmOperationsController extends Controller
         return response()->json(['data' => $rows]);
     }
 
+    public function showInquiry(Request $request, int $id)
+    {
+        $type = $request->string('type')->toString();
+        $query = $type === 'project' ? QuoteRequest::query() : Lead::query();
+        $record = $query->with($type === 'project' ? ['service', 'assignee', 'lead'] : ['notes.user', 'assignee', 'quoteRequests'])->whereKey($id)->where('is_spam', false)->first();
+
+        if (! $record && $type === '') {
+            $record = QuoteRequest::with(['service', 'assignee', 'lead'])->whereKey($id)->where('is_spam', false)->first();
+        }
+
+        abort_unless($record, 404, 'The requested inquiry was not found.');
+
+        return response()->json(['data' => $record->setAttribute('inquiry_type', $record instanceof QuoteRequest ? 'project' : 'contact')]);
+    }
+
     public function calendar(Request $request)
     {
         $from = $request->date('from')?->startOfDay() ?? now()->startOfMonth();
