@@ -72,4 +72,21 @@ class AdminAuthorizationFixTest extends TestCase
         $this->actingAs($admin, 'sanctum')->getJson('/api/admin/roles/'.$role['id'].'/history')->assertOk();
         $this->actingAs($admin, 'sanctum')->putJson('/api/admin/users/'.$admin->id, ['name' => $admin->name, 'email' => $admin->email, 'role_ids' => [Role::where('slug', 'content-editor')->value('id')]])->assertUnprocessable();
     }
+
+    public function test_assigning_an_administrator_role_converts_a_customer_account(): void
+    {
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/admin/users/'.$customer->id, [
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'role_ids' => [Role::where('slug', 'customer')->value('id'), Role::where('slug', 'sales-manager')->value('id')],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.roles', ['sales-manager']);
+    }
 }

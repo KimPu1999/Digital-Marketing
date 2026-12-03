@@ -134,11 +134,11 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/business-registration', [BusinessRegistrationController::class, 'store'])->middleware('throttle:public-leads');
+    Route::post('/business-registration', [BusinessRegistrationController::class, 'store'])->middleware('throttle:registration-actions');
     Route::get('/business-registration/status', [BusinessRegistrationController::class, 'status']);
     Route::patch('/business-registration/{id}', [BusinessRegistrationController::class, 'update'])->whereNumber('id');
-    Route::post('/business-registration/{id}/select-plan', [BusinessRegistrationController::class, 'selectPlan'])->middleware('throttle:public-leads')->whereNumber('id');
-    Route::post('/business-registration/{id}/submit', [BusinessRegistrationController::class, 'submit'])->middleware('throttle:public-leads')->whereNumber('id');
+    Route::post('/business-registration/{id}/select-plan', [BusinessRegistrationController::class, 'selectPlan'])->middleware('throttle:registration-actions')->whereNumber('id');
+    Route::post('/business-registration/{id}/submit', [BusinessRegistrationController::class, 'submit'])->middleware('throttle:registration-actions')->whereNumber('id');
     Route::get('/onboarding', [OnboardingController::class, 'index']);
     Route::get('/onboarding/tasks', [OnboardingController::class, 'tasks']);
     Route::post('/onboarding/tasks/{task}/complete', [OnboardingController::class, 'completeTask']);

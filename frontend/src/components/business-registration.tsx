@@ -56,7 +56,13 @@ export function BusinessRegistrationPage() {
     if (!registration) { setError("Save the business profile before choosing a plan."); return; }
     setSaving(true); setError(null);
     try {
-      const response = await selectBusinessRegistrationPlan(registration.id, { package_id: id, currency: "USD", billing_frequency: "monthly" });
+      const plan = plans.find((item) => item.id === id);
+      const price = plan ? planFinancePrice(plan) : undefined;
+      const response = await selectBusinessRegistrationPlan(registration.id, {
+        package_id: id,
+        currency: price?.currency ?? plan?.currency ?? "USD",
+        billing_frequency: price?.billing_frequency ?? plan?.billing_frequency ?? "monthly",
+      });
       setRegistration(response.data); setSelectedPlan(id); setStep(4);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to select this plan."); }
     finally { setSaving(false); }
@@ -111,7 +117,7 @@ export function OnboardingPage() {
 
 function SectionTitle({ title, description }: { title: string; description: string }) { return <div><h2 className="text-2xl font-extrabold">{title}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{description}</p></div>; }
 function Summary({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-slate-400">{label}</p><p className="mt-2 font-bold text-slate-800">{value}</p></div>; }
-function planFinancePrice(plan: RegistrationPlan) { return plan.finance_prices?.find((price) => price.currency === "USD" && price.billing_frequency === "monthly") ?? plan.finance_prices?.[0]; }
+function planFinancePrice(plan: RegistrationPlan) { return plan.finance_prices?.[0]; }
 function planDisplayPrice(plan: RegistrationPlan) { const price = planFinancePrice(plan); return price ? price.currency + " " + price.price : plan.price ? (plan.currency ?? "USD") + " " + plan.price : "Contact us"; }
 function Field({ label, value, onChange, required = false, type = "text", select = false, options = [] }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: string; select?: boolean; options?: string[] }) { return <label className="grid gap-2 text-sm font-bold text-slate-700">{label}{select ? <select className={input} value={value} onChange={(event) => onChange(event.target.value)} required={required}>{options.map((option) => <option key={option} value={option}>{option.replace("_", " ")}</option>)}</select> : <input className={input} type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} />}</label>; }
 function Actions({ onBack, onNext, loading, nextLabel = "Continue", disabled = false }: { onBack?: () => void; onNext: () => void; loading: boolean; nextLabel?: string; disabled?: boolean }) { return <div className="mt-8 flex flex-wrap justify-between gap-3"><button type="button" className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-200 px-5 text-sm font-bold text-slate-700 disabled:opacity-40" onClick={onBack} disabled={!onBack || loading}><ArrowLeft size={16} /> Back</button><button type="button" className={button} onClick={onNext} disabled={disabled || loading}>{loading && <LoaderCircle size={16} className="animate-spin" />}{nextLabel} {!loading && <ArrowRight size={16} />}</button></div>; }

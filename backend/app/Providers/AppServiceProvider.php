@@ -56,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public-leads', function (Request $request) {
             return Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip());
         });
+        RateLimiter::for('registration-actions', function (Request $request) {
+            return Limit::perMinute(30)->by(($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip());
+        });
         RateLimiter::for('public-quotes', function (Request $request) {
             return Limit::perMinute(3)->by(strtolower((string) $request->input('email')).'|'.$request->ip());
         });

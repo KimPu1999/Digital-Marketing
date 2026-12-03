@@ -100,7 +100,7 @@ class AdminUserController extends Controller
         $data = $request->validated();
         $roleIds = $data['role_ids'];
         unset($data['role_ids']);
-        $this->assertAdministratorRoleIds($request, $roleIds);
+        $roleIds = $this->assertAdministratorRoleIds($request, $roleIds);
         $data['password'] = Hash::make($data['password']);
         $user = User::create($data);
         $user->roles()->sync($roleIds);
@@ -115,7 +115,7 @@ class AdminUserController extends Controller
         $data = $request->validated();
         $roleIds = $data['role_ids'];
         unset($data['role_ids']);
-        $this->assertAdministratorRoleIds($request, $roleIds);
+        $roleIds = $this->assertAdministratorRoleIds($request, $roleIds);
         if ((int) $request->user()->id === $model->id) {
             abort_if(collect($roleIds)->sort()->values()->all() !== $model->roles()->pluck('roles.id')->sort()->values()->all(), 422, 'You cannot change your own administrator roles.');
             abort_if(($data['status'] ?? $model->status) !== $model->status, 422, 'You cannot change your own account status.');
@@ -152,10 +152,20 @@ class AdminUserController extends Controller
         AuditLog::create(['user_id' => $request->user()->id, 'auditable_type' => $model::class, 'auditable_id' => $model->getKey(), 'action' => $action, 'ip_address' => $request->ip(), 'user_agent' => $request->userAgent(), 'metadata' => $metadata]);
     }
 
-    private function assertAdministratorRoleIds(Request $request, array $roleIds): void
+    /** @return array<int> */
+    private function assertAdministratorRoleIds(Request $request, array $roleIds): array
     {
         $roles = Role::with('permissions')->whereIn('id', $roleIds)->get();
         abort_unless($roles->contains(fn (Role $role) => $role->slug !== 'customer' && $role->permissions->isNotEmpty()), 422, 'Select at least one role with administrator permissions.');
         abort_if($roles->contains(fn (Role $role) => $role->slug === 'super-admin') && ! $request->user()->hasRole('super-admin'), 403, 'Only a Super Administrator can grant the Super Administrator role.');
+
+        // A client/customer account becomes an administrator account when an
+        // administrator role is assigned. Do not leave the customer role
+        // attached, otherwise the account has two conflicting identity roles.
+        return $roles
+            ->reject(fn (Role $role) => $role->slug === 'customer')
+            ->pluck('id')
+            ->values()
+            ->all();
     }
 }
