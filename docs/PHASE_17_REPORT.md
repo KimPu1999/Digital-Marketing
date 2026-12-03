@@ -10,6 +10,8 @@ This increment hardens the existing Phase 15/16 automation engine rather than in
 - Active workflow edits become draft revisions.
 - Published workflow versions are retained and marked immutable by lifecycle convention.
 - Queued jobs cancel safely when their workflow is no longer active.
+- Added a tenant-aware automation dashboard endpoint backed by persisted workflow and execution records.
+- Added verified workflow, execution, backlog, failure, and duration metrics to the automation workspace.
 - Regression tests cover cross-tenant access and active-version revision behavior.
 
 ## Verified existing foundation
@@ -18,7 +20,7 @@ The repository already contains `AutomationWorkflow`, `AutomationVersion`, `Auto
 
 ## Verification
 
-- Phase 17 automation tests: 2 passed, 9 assertions.
+- Phase 17 automation tests: 3 passed, 14 assertions.
 - Adjacent lead, automation, and AI-agent tests: 11 passed, 62 assertions.
 - Frontend production build: passed.
 

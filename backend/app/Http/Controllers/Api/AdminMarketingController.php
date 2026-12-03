@@ -463,6 +463,40 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
         return response()->json(['data' => $query->latest()->paginate(min(max((int) $request->query('per_page', 30), 1), 100))]);
     }
 
+    public function automationDashboard(Request $request)
+    {
+        $workflows = $this->automationQuery($request);
+        $workflowIds = (clone $workflows)->pluck('id');
+        $executions = AutomationExecution::whereIn('automation_workflow_id', $workflowIds)->get(['status', 'started_at', 'finished_at']);
+        $durations = $executions->filter(fn (AutomationExecution $execution): bool => $execution->started_at !== null && $execution->finished_at !== null)
+            ->map(fn (AutomationExecution $execution): float => max(0, $execution->finished_at->diffInMilliseconds($execution->started_at)));
+
+        return response()->json(['data' => [
+            'workflows' => [
+                'total' => (clone $workflows)->count(),
+                'draft' => (clone $workflows)->where('status', 'draft')->count(),
+                'active' => (clone $workflows)->where('status', 'active')->count(),
+                'paused' => (clone $workflows)->where('status', 'paused')->count(),
+                'archived' => (clone $workflows)->where('status', 'archived')->count(),
+            ],
+            'executions' => [
+                'total' => $executions->count(),
+                'queued' => $executions->whereIn('status', ['queued', 'pending'])->count(),
+                'running' => $executions->where('status', 'running')->count(),
+                'waiting' => $executions->whereIn('status', ['waiting', 'awaiting_approval'])->count(),
+                'completed' => $executions->where('status', 'completed')->count(),
+                'failed' => $executions->where('status', 'failed')->count(),
+                'cancelled' => $executions->where('status', 'cancelled')->count(),
+                'average_duration_ms' => $durations->isEmpty() ? null : (int) round($durations->avg()),
+            ],
+            'data_quality' => [
+                'source' => 'automation_workflows and automation_executions',
+                'estimated_cost' => null,
+                'ai_tokens' => null,
+            ],
+        ]]);
+    }
+
     public function storeAutomation(Request $request)
     {
         $this->permission($request, 'marketing.automation.manage');

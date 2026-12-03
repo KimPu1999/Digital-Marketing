@@ -57,4 +57,20 @@ class PhaseSeventeenAutomationTest extends TestCase
         $this->assertDatabaseHas('automation_versions', ['automation_workflow_id' => $id, 'version' => 1, 'status' => 'published']);
         $this->assertDatabaseHas('automation_versions', ['automation_workflow_id' => $id, 'version' => 2, 'status' => 'draft']);
     }
+
+    public function test_automation_dashboard_reports_persisted_execution_states(): void
+    {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+        $workflow = AutomationWorkflow::create(['name' => 'Dashboard workflow', 'status' => 'active', 'created_by' => $admin->id]);
+        $workflow->executions()->create(['idempotency_key' => 'phase17-dashboard-complete', 'status' => 'completed', 'started_at' => now()->subSecond(), 'finished_at' => now()]);
+        $workflow->executions()->create(['idempotency_key' => 'phase17-dashboard-failed', 'status' => 'failed']);
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/admin/marketing/automation-dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.workflows.active', 1)
+            ->assertJsonPath('data.executions.total', 2)
+            ->assertJsonPath('data.executions.completed', 1)
+            ->assertJsonPath('data.executions.failed', 1);
+    }
 }

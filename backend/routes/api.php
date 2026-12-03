@@ -432,6 +432,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'administrator'])->group(fun
         Route::post('/conversions', [AdminMarketingController::class, 'storeConversion']);
         Route::get('/utm-links', [AdminMarketingController::class, 'utmLinks']);
         Route::post('/utm-links', [AdminMarketingController::class, 'storeUtmLink'])->middleware('permission:marketing.utm.manage');
+        Route::get('/automation-dashboard', [AdminMarketingController::class, 'automationDashboard'])->middleware('permission:automation.view');
         Route::get('/automations', [AdminMarketingController::class, 'automations']);
         Route::post('/automations', [AdminMarketingController::class, 'storeAutomation'])->middleware('permission:marketing.automation.manage');
         Route::get('/automations/{id}', [AdminMarketingController::class, 'showAutomation'])->middleware('permission:automation.view')->whereNumber('id');
