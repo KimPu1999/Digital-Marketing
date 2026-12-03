@@ -23,6 +23,10 @@ class RunAutomationWorkflow implements ShouldQueue
     {
         $execution = AutomationExecution::with(['workflow', 'steps'])->find($this->executionId);
         if (! $execution || in_array($execution->status, ['completed', 'cancelled'], true)) return;
+        if ($execution->workflow?->status !== 'active') {
+            $execution->update(['status' => 'cancelled', 'error_message' => 'Workflow is no longer active.', 'finished_at' => now()]);
+            return;
+        }
         $definition = $execution->workflow?->versions()->where('version', $execution->workflow_version)->value('definition') ?: ['nodes' => $execution->workflow?->steps ?: []];
         $nodes = $definition['nodes'] ?? [];
         $execution->update(['status' => 'running', 'started_at' => $execution->started_at ?: now()]);

@@ -1,64 +1,29 @@
-# Phase 17 implementation report
+# Phase 17 — Automation Foundation Report
 
-## Audit summary
+## Scope completed
 
-The existing platform is a Laravel 13 API with Sanctum, a permission registry and queue-ready jobs, paired with a Next.js 16 React frontend. Phase 16 already supplied the AI provider abstraction, AI usage records, marketing campaigns, email consent/suppression, CRM lead scoring, client portal scoping, and a basic idempotent automation record. The automation UI and execution model were the primary incomplete areas.
+This increment hardens the existing Phase 15/16 automation engine rather than introducing a competing workflow system.
 
-## Completed in this increment
+- Tenant-scoped automation listing, detail, update, duplicate, validation, publication, execution, run history, and cancellation.
+- Tenant resolution through active `client_memberships` and the existing `clients.user_id` account link.
+- Platform-wide access remains limited to users with `marketing.view_all`.
+- Active workflow edits become draft revisions.
+- Published workflow versions are retained and marked immutable by lifecycle convention.
+- Queued jobs cancel safely when their workflow is no longer active.
+- Regression tests cover cross-tenant access and active-version revision behavior.
 
-- Added backward-compatible workflow definition validation for bounded node graphs.
-- Added workflow versions so executions pin the definition version used at start time.
-- Added workflow lifecycle controls: draft, active, paused, and archived.
-- Added workflow duplication, validation, publishing, pausing, archiving, run history, cancellation, and idempotent execution endpoints.
-- Added queued workflow processing with retry/backoff metadata and per-node run-step records.
-- Added schedule and reusable-template persistence foundations.
-- Added a functional keyboard-accessible workflow builder to the Marketing > Automation workspace.
-- Preserved the Phase 16 legacy `trigger` + `steps` create payload and execution behavior.
-- Added the requested automation/AI/email/content/integration permission names to the permission registry without changing administrator separation.
+## Verified existing foundation
 
-## Files added or changed
-
-- `backend/database/migrations/2026_12_01_170000_extend_automation_engine.php`
-- `backend/app/Models/AutomationVersion.php`
-- `backend/app/Models/AutomationRunStep.php`
-- `backend/app/Models/AutomationWorkflow.php`
-- `backend/app/Models/AutomationExecution.php`
-- `backend/app/Services/Automation/WorkflowDefinitionService.php`
-- `backend/app/Jobs/RunAutomationWorkflow.php`
-- `backend/app/Http/Controllers/Api/AdminMarketingController.php`
-- `backend/routes/api.php`
-- `backend/app/Support/PermissionRegistry.php`
-- `frontend/src/components/automation-builder.tsx`
-- `frontend/src/components/marketing-workspace.tsx`
-
-## Database changes
-
-The migration is additive and backward-compatible. It adds workflow lifecycle timestamps, execution `workflow_version`, `automation_versions`, `automation_run_steps`, `automation_schedules`, and `automation_templates`. No reset, truncate, or destructive data migration was used.
-
-## Automation API
-
-Under `/api/admin/marketing`:
-
-- `GET/POST /automations`
-- `GET/PUT /automations/{id}`
-- `POST /automations/{id}/duplicate`
-- `POST /automations/{id}/validate`
-- `POST /automations/{id}/publish`
-- `POST /automations/{id}/pause`
-- `POST /automations/{id}/archive`
-- `POST /automations/{id}/execute`
-- `GET /automations/{id}/runs`
-- `POST /automation-runs/{runId}/cancel`
+The repository already contains `AutomationWorkflow`, `AutomationVersion`, `AutomationExecution`, `AutomationRunStep`, `WorkflowDefinitionService`, and `RunAutomationWorkflow`, plus the existing marketing automation API and builder.
 
 ## Verification
 
-- `php artisan test`: 74 tests passed, 328 assertions.
-- `npm run build`: passed with Next.js production compilation and TypeScript checks.
-- PHP syntax checks passed for all new and modified backend files.
-- Migration dry-run passed against the existing SQLite test database.
+- Phase 17 automation tests: 2 passed, 9 assertions.
+- Adjacent lead, automation, and AI-agent tests: 11 passed, 62 assertions.
+- Frontend production build: passed.
 
-## Remaining limitations
+## Remaining Phase 17 work
 
-This increment establishes the production-safe automation core and UI. Provider-specific outbound actions, full event listener coverage, cron schedule dispatch, email sequence tables, content-calendar CRUD, and tenant billing/quota enforcement still require integration with the platform's configured providers and existing subscription model. The queue job currently records validated internal steps and waits; it intentionally does not fabricate external email, social, webhook, or AI provider success when those integrations are unavailable.
+The full brief remains partially implemented. The visual editor is currently a keyboard-accessible workflow editor rather than a React Flow-style drag-and-drop canvas. Customer journeys, email sequences, durable event/outbox processing, webhook management, quotas, AI budget enforcement, dead-letter operations, and the expanded automation monitoring/reporting surface require separate implementation and verification.
 
-Required worker command remains the existing Laravel worker command, for example `php artisan queue:work --tries=3`; scheduled automation dispatch should be added to the existing scheduler once a deployment's scheduler/queue backend is enabled.
+No live external automation was activated.

@@ -12,6 +12,8 @@ use App\Services\Automation\WorkflowDefinitionService;
 use App\Models\CampaignActivity;
 use App\Models\CampaignApproval;
 use App\Models\CampaignMetric;
+use App\Models\Client;
+use App\Models\ClientMembership;
 use App\Models\ConversionEvent;
 use App\Models\EmailCampaign;
 use App\Models\EmailSubscriber;
@@ -457,7 +459,7 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
 
     public function automations(Request $request)
     {
-        $query = AutomationWorkflow::query()->withCount('executions')->when($request->query('status'), fn (Builder $builder, $status) => $builder->where('status', $status))->when($request->query('search'), fn (Builder $builder, $search) => $builder->where('name', 'like', '%'.$search.'%'));
+        $query = $this->automationQuery($request)->withCount('executions')->when($request->query('status'), fn (Builder $builder, $status) => $builder->where('status', $status))->when($request->query('search'), fn (Builder $builder, $search) => $builder->where('name', 'like', '%'.$search.'%'));
         return response()->json(['data' => $query->latest()->paginate(min(max((int) $request->query('per_page', 30), 1), 100))]);
     }
 
@@ -465,6 +467,14 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     {
         $this->permission($request, 'marketing.automation.manage');
         $data = $request->validate(['client_id' => ['nullable', 'integer', 'exists:clients,id'], 'name' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string'], 'definition' => ['nullable', 'array'], 'trigger' => ['nullable', 'array'], 'steps' => ['nullable', 'array', 'max:50']]);
+        if (! $request->user()->hasPermission('marketing.view_all')) {
+            $clientIds = $this->accessibleClientIds($request);
+            abort_unless($clientIds !== [], 403, 'A tenant workspace is required to create an automation.');
+            $data['client_id'] = isset($data['client_id']) && in_array((int) $data['client_id'], $clientIds, true) ? (int) $data['client_id'] : (count($clientIds) === 1 ? $clientIds[0] : null);
+            abort_unless($data['client_id'], 403, 'Select an authorized tenant workspace before creating an automation.');
+        } elseif (isset($data['client_id'])) {
+            $this->assertClientAccess($request, (int) $data['client_id']);
+        }
         $legacyPayload = ! isset($data['definition']);
         $definition = $data['definition'] ?? ['nodes' => $data['steps'] ?? [], 'edges' => $data['trigger']['edges'] ?? []];
         $validator = app(WorkflowDefinitionService::class);
@@ -481,18 +491,18 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     public function showAutomation(Request $request, int $id)
     {
         $this->permission($request, 'automation.view');
-        return response()->json(['data' => AutomationWorkflow::with(['versions' => fn ($query) => $query->latest('version'), 'executions' => fn ($query) => $query->latest()->limit(10)])->findOrFail($id)]);
+        return response()->json(['data' => $this->findAutomation($request, $id)->load(['versions' => fn ($query) => $query->latest('version'), 'executions' => fn ($query) => $query->latest()->limit(10)])]);
     }
 
     public function updateAutomation(Request $request, int $id)
     {
         $this->permission($request, 'automation.update');
-        $workflow = AutomationWorkflow::findOrFail($id);
+        $workflow = $this->findAutomation($request, $id);
         abort_if($workflow->status === 'archived', 422, 'Archived workflows cannot be edited.');
         $data = $request->validate(['name' => ['sometimes', 'string', 'max:160'], 'description' => ['nullable', 'string'], 'definition' => ['required', 'array']]);
         $validation = app(WorkflowDefinitionService::class)->validate($data['definition']);
         abort_if(! $validation['valid'], 422, implode(' ', $validation['errors']));
-        $workflow->fill(['name' => $data['name'] ?? $workflow->name, 'description' => $data['description'] ?? $workflow->description]);
+        $workflow->fill(['name' => $data['name'] ?? $workflow->name, 'description' => $data['description'] ?? $workflow->description, 'status' => $workflow->status === 'active' ? 'draft' : $workflow->status]);
         $workflow->save();
         app(WorkflowDefinitionService::class)->saveVersion($workflow, $data['definition'], $request->user()->id);
         return response()->json(['data' => $workflow->fresh()->load('versions'), 'validation' => $validation]);
@@ -501,7 +511,7 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     public function duplicateAutomation(Request $request, int $id)
     {
         $this->permission($request, 'automation.create');
-        $source = AutomationWorkflow::with(['versions' => fn ($query) => $query->latest('version')])->findOrFail($id);
+        $source = $this->findAutomation($request, $id)->load(['versions' => fn ($query) => $query->latest('version')]);
         $copy = $source->replicate(['id', 'created_at', 'updated_at', 'published_at', 'paused_at', 'archived_at']);
         $copy->fill(['name' => $source->name.' (copy)', 'status' => 'draft', 'version' => 1, 'created_by' => $request->user()->id, 'updated_by' => $request->user()->id]);
         $copy->save();
@@ -512,7 +522,7 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     public function validateAutomation(Request $request, int $id)
     {
         $this->permission($request, 'automation.view');
-        $workflow = AutomationWorkflow::findOrFail($id);
+        $workflow = $this->findAutomation($request, $id);
         $result = app(WorkflowDefinitionService::class)->validate(app(WorkflowDefinitionService::class)->definition($workflow));
         $workflow->update(['last_validated_at' => now()]);
         return response()->json(['data' => $result]);
@@ -523,10 +533,11 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
         $permission = $status === 'active' ? 'automation.publish' : 'automation.update';
         $this->permission($request, $permission);
         abort_unless(in_array($status, ['active', 'paused', 'archived'], true), 422);
-        $workflow = AutomationWorkflow::findOrFail($id);
+        $workflow = $this->findAutomation($request, $id);
         if ($status === 'active') {
             $result = app(WorkflowDefinitionService::class)->validate(app(WorkflowDefinitionService::class)->definition($workflow));
             abort_if(! $result['valid'], 422, implode(' ', $result['errors']));
+            $workflow->versions()->where('version', $workflow->version)->update(['status' => 'published']);
             $workflow->update(['status' => 'active', 'published_at' => $workflow->published_at ?: now(), 'paused_at' => null, 'archived_at' => null]);
         } else {
             $workflow->update(['status' => $status, $status === 'paused' ? 'paused_at' : 'archived_at' => now()]);
@@ -537,8 +548,8 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     public function executeAutomation(Request $request, int $id)
     {
         $this->permission($request, 'marketing.automation.execute');
-        $workflow = AutomationWorkflow::findOrFail($id);
-        abort_if(! in_array($workflow->status, ['active', 'draft'], true), 422, 'Only active workflows can be executed.');
+        $workflow = $this->findAutomation($request, $id);
+        abort_if($workflow->status !== 'active', 422, 'Only active workflows can be executed.');
         $key = $request->header('Idempotency-Key') ?: $request->input('idempotency_key');
         abort_unless($key, 422, 'An Idempotency-Key is required.');
         $existing = AutomationExecution::where('idempotency_key', $key)->first();
@@ -554,13 +565,14 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
     public function automationRuns(Request $request, int $id)
     {
         $this->permission($request, 'automation.view');
-        return response()->json(['data' => AutomationExecution::where('automation_workflow_id', $id)->with('steps')->latest()->paginate(min(max((int) $request->query('per_page', 30), 1), 100))]);
+        $workflow = $this->findAutomation($request, $id);
+        return response()->json(['data' => $workflow->executions()->with('steps')->latest()->paginate(min(max((int) $request->query('per_page', 30), 1), 100))]);
     }
 
     public function cancelAutomationRun(Request $request, int $runId)
     {
         $this->permission($request, 'automation.execute');
-        $run = AutomationExecution::findOrFail($runId);
+        $run = AutomationExecution::whereHas('workflow', fn (Builder $query) => $this->scopeAutomationQuery($query, $request))->findOrFail($runId);
         abort_if(in_array($run->status, ['completed', 'failed', 'cancelled'], true), 422, 'This run cannot be cancelled.');
         $run->update(['status' => 'cancelled', 'finished_at' => now()]);
         return response()->json(['data' => $run]);
@@ -652,6 +664,56 @@ return response()->json(['data' => ConversionEvent::create($data)], 201);
         if (! $request->user()->hasPermission('marketing.view_all')) {
             $query->where('client_id', $request->user()->client_id ?? -1);
         }
+    }
+
+    private function automationQuery(Request $request): Builder
+    {
+        $query = AutomationWorkflow::query();
+        $this->scopeAutomationQuery($query, $request);
+
+        return $query;
+    }
+
+    private function scopeAutomationQuery(Builder $query, Request $request): void
+    {
+        if ($request->user()->hasPermission('marketing.view_all')) {
+            if ($request->query('client_id')) {
+                $query->where('client_id', (int) $request->query('client_id'));
+            }
+
+            return;
+        }
+
+        $clientIds = $this->accessibleClientIds($request);
+        $query->whereIn('client_id', $clientIds ?: [-1]);
+    }
+
+    private function findAutomation(Request $request, int $id): AutomationWorkflow
+    {
+        return $this->automationQuery($request)->whereKey($id)->firstOrFail();
+    }
+
+    private function assertClientAccess(Request $request, int $clientId): void
+    {
+        if (! $request->user()->hasPermission('marketing.view_all')) {
+            abort_unless(in_array($clientId, $this->accessibleClientIds($request), true), 404);
+        }
+    }
+
+    /** @return array<int, int> */
+    private function accessibleClientIds(Request $request): array
+    {
+        $ids = ClientMembership::query()
+            ->where('user_id', $request->user()->id)
+            ->whereIn('status', ['active', 'verified'])
+            ->pluck('client_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $linked = Client::query()->where('user_id', $request->user()->id)->value('id');
+        if ($linked !== null) $ids[] = (int) $linked;
+
+        return array_values(array_unique($ids));
     }
 
     private function permission(Request $request, string $permission): void
