@@ -1,3 +1,23 @@
 # Client Portal Test Report
 
-Phase 09 tests cover authorized project and invoice isolation, rejection of another client's project detail, and the unlinked customer onboarding state. Frontend lint, type checking, and production build pass.
+## Automated coverage
+
+`backend/tests/Feature/PhaseNineClientPortalTest.php` covers:
+
+- client/project/invoice scoping;
+- unlinked, pending, revoked, and multiple-membership behavior;
+- support ticket authorization and organization selection;
+- client-visible service assignment isolation;
+- order collection isolation;
+- order detail invoice summary and cancellation eligibility;
+- unauthorized order identifiers returning 404.
+
+The Phase 18.1 membership/support tests remain part of the protected portal regression boundary.
+
+## Build checks
+
+- Backend feature test target passed.
+- PHP syntax checks passed for changed controllers and order models.
+- Frontend production build passed.
+
+Browser-level verification was not performed in this environment; the route and API checks above are the available evidence.

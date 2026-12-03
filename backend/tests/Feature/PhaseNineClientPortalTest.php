@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\FinanceInvoice;
+use App\Models\FinanceOrder;
 use App\Models\Service;
 use App\Models\Project;
 use App\Models\Role;
@@ -156,5 +157,20 @@ class PhaseNineClientPortalTest extends TestCase
         $this->actingAs($other, 'sanctum')->getJson('/api/client/services')->assertOk()->assertJsonMissing(['title' => 'Search strategy']);
         $this->actingAs($admin, 'sanctum')->postJson('/api/admin/service-assignments', $payload)->assertOk();
         $this->actingAs($admin, 'sanctum')->postJson('/api/admin/service-assignments', array_merge($payload, ['idempotency_key' => 'assign-service-002']))->assertConflict();
+    }
+
+    public function test_customer_order_detail_is_scoped_and_preserves_invoice_summary(): void
+    {
+        $customer = User::factory()->create(['email_verified_at' => now()]);
+        $customer->roles()->attach(Role::where('slug', 'customer')->firstOrFail());
+        $client = Client::create(['identifier' => 'CLI-ORDER01', 'full_name' => 'Order client', 'user_id' => $customer->id, 'membership_verified_at' => now(), 'status' => 'active']);
+        $other = Client::create(['identifier' => 'CLI-ORDER02', 'full_name' => 'Other order client', 'status' => 'active']);
+        $order = FinanceOrder::create(['number' => 'ORD-CLIENT01', 'client_id' => $client->id, 'currency' => 'USD', 'subtotal' => 100, 'total' => 100, 'payment_status' => 'pending', 'fulfillment_status' => 'pending', 'ordered_at' => now()]);
+        FinanceOrder::create(['number' => 'ORD-OTHER01', 'client_id' => $other->id, 'currency' => 'USD', 'subtotal' => 900, 'total' => 900, 'payment_status' => 'paid', 'fulfillment_status' => 'completed', 'ordered_at' => now()]);
+        FinanceInvoice::create(['number' => 'INV-ORDER01', 'client_id' => $client->id, 'order_id' => $order->id, 'currency' => 'USD', 'total' => 100, 'status' => 'issued']);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/orders')->assertOk()->assertJsonFragment(['number' => 'ORD-CLIENT01'])->assertJsonMissing(['number' => 'ORD-OTHER01']);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/orders/'.$order->id)->assertOk()->assertJsonPath('data.number', 'ORD-CLIENT01')->assertJsonPath('data.invoice.number', 'INV-ORDER01')->assertJsonPath('actions.can_request_cancellation', true);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/client/orders/999999')->assertNotFound();
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\Client;
 use App\Models\FinanceInvoice;
+use App\Models\FinanceOrder;
 use App\Models\FinancePayment;
 use App\Models\FinancePaymentMethod;
 use App\Models\FinancePaymentProof;
@@ -116,7 +117,28 @@ class ClientPortalController extends Controller
 
     public function orders(Request $request)
     {
-        return response()->json(['data' => DB::table('finance_orders')->whereIn('client_id', $this->clientIds($request))->latest()->paginate($this->perPage($request))]);
+        $query = FinanceOrder::whereIn('client_id', $this->clientIds($request))
+            ->with(['items.service:id,title,slug', 'items.package:id,name', 'invoice:id,order_id,number,status,total,paid_amount,due_date'])
+            ->when($request->filled('status'), fn ($q) => $q->where('fulfillment_status', $request->string('status')->toString()))
+            ->when($request->filled('payment_status'), fn ($q) => $q->where('payment_status', $request->string('payment_status')->toString()))
+            ->when($request->filled('search'), fn ($q) => $q->where(function ($inner) use ($request): void {
+                $term = '%'.$request->string('search')->toString().'%';
+                $inner->where('number', 'like', $term)->orWhereHas('items', fn ($items) => $items->where('description', 'like', $term));
+            }))
+            ->latest('ordered_at')->latest('id');
+
+        return response()->json(['data' => $query->paginate($this->perPage($request))]);
+    }
+
+    public function order(Request $request, int $id)
+    {
+        $order = FinanceOrder::whereIn('client_id', $this->clientIds($request))
+            ->with(['items.service:id,title,slug', 'items.package:id,name', 'invoice:id,order_id,number,status,total,paid_amount,due_date'])
+            ->whereKey($id)->firstOrFail();
+
+        return response()->json(['data' => $order, 'actions' => [
+            'can_request_cancellation' => in_array($order->fulfillment_status, ['pending', 'draft'], true),
+        ]]);
     }
 
     public function project(Request $request, int $id)

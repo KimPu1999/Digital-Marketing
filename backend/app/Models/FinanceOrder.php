@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FinanceOrder extends Model
 {
@@ -16,5 +17,10 @@ class FinanceOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(FinanceOrderItem::class, 'order_id');
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(FinanceInvoice::class, 'order_id');
     }
 }
