@@ -36,3 +36,4 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 export { control as adminControlClass };
+export { AdminActionMenu, AdminRowActions, type AdminRowAction } from "@/components/admin-crud";
