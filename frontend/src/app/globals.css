@@ -1,53 +1,137 @@
 @import "tailwindcss";
 
 :root {
-  --primary: #059669;
-  --accent: #047857;
-  --dark-navy: #0f172a;
-  --background: #f8fafc;
+  --background: #f5f7fa;
+  --foreground: #0f172a;
   --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --primary: #059669;
+  --primary-hover: #047857;
+  --accent: #047857;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
   --border: #e2e8f0;
-  --muted: #64748b;
+  --input: #ffffff;
+  --ring: #10b981;
+  --sidebar: #ffffff;
+  --sidebar-active: #e7f8f0;
+  --sidebar-active-foreground: #047857;
+  --header: #ffffff;
+  --card: #ffffff;
+  --table-header: #f8fafc;
   --success: #16a34a;
-  --error: #dc2626;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --information: #2563eb;
+  --dark-navy: #0f172a;
 }
 
 [data-theme="dark"] {
-  --primary: #10b981;
-  --accent: #34d399;
-  --dark-navy: #f9fafb;
   --background: #0b1120;
+  --foreground: #f1f5f9;
   --surface: #111827;
-  --border: #1f2937;
-  --muted: #94a3b8;
+  --surface-elevated: #172033;
+  --primary: #10b981;
+  --primary-hover: #059669;
+  --accent: #34d399;
+  --primary-foreground: #052e25;
+  --secondary: #243044;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #243044;
+  --input: #111827;
+  --ring: #34d399;
+  --sidebar: #0f172a;
+  --sidebar-active: #10352f;
+  --sidebar-active-foreground: #6ee7b7;
+  --header: #111827;
+  --card: #111827;
+  --table-header: #172033;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --information: #60a5fa;
+  --dark-navy: #f1f5f9;
 }
 
 @theme inline {
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
+  --color-foreground: var(--foreground);
   --color-dark-navy: var(--dark-navy);
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-header: var(--header);
+  --color-card: var(--card);
+  --color-table-header: var(--table-header);
   --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; overflow-x: hidden; background: var(--background); color: var(--dark-navy); font-family: "Plus Jakarta Sans", "Noto Sans Myanmar", Arial, sans-serif; transition: background-color 180ms ease, color 180ms ease; }
+body { margin: 0; overflow-x: hidden; background: var(--background); color: var(--foreground); font-family: "Plus Jakarta Sans", "Noto Sans Myanmar", "Myanmar Text", Arial, sans-serif; transition: background-color 180ms ease, color 180ms ease; }
 a { text-decoration: none; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 ::selection { background: #a7f3d0; color: #064e3b; }
 
+/* Explicit semantic bindings keep portal text visible even when a utility is
+   rendered by a different Tailwind compilation boundary. */
+.bg-background { background-color: var(--background); }
+.bg-surface, .bg-card { background-color: var(--surface); }
+.bg-surface-elevated { background-color: var(--surface-elevated); }
+.bg-sidebar { background-color: var(--sidebar); }
+.bg-header { background-color: var(--header); }
+.text-foreground { color: var(--foreground); }
+.text-muted-foreground { color: var(--muted-foreground); }
+.border-border { border-color: var(--border); }
+
 [data-theme="dark"] .bg-white { background-color: var(--surface); }
 [data-theme="dark"] .bg-slate-50 { background-color: var(--background); }
+[data-theme="dark"] .bg-slate-100 { background-color: var(--muted); }
+[data-theme="dark"] .bg-emerald-50 { background-color: var(--sidebar-active); }
+[data-theme="dark"] .bg-amber-50 { background-color: #3b2b0e; }
+[data-theme="dark"] .bg-red-50 { background-color: #3b171c; }
 [data-theme="dark"] .bg-blue-50 { background-color: #064e3b; }
 [data-theme="dark"] .border-slate-200, [data-theme="dark"] .border-slate-100 { border-color: var(--border); }
+[data-theme="dark"] .border-amber-200 { border-color: #7c5a16; }
+[data-theme="dark"] .border-red-200 { border-color: #7f1d2d; }
 [data-theme="dark"] .text-slate-950, [data-theme="dark"] .text-slate-900 { color: var(--dark-navy); }
 [data-theme="dark"] .text-slate-800, [data-theme="dark"] .text-slate-700, [data-theme="dark"] .text-slate-600 { color: #cbd5e1; }
-[data-theme="dark"] .text-slate-500, [data-theme="dark"] .text-slate-400 { color: var(--muted); }
+[data-theme="dark"] .text-slate-500, [data-theme="dark"] .text-slate-400 { color: var(--muted-foreground); }
 [data-theme="dark"] .hover\:bg-slate-50:hover { background-color: #172033; }
+[data-theme="dark"] .hover\:bg-slate-100:hover { background-color: #1e293b; }
+[data-theme="dark"] .text-emerald-700 { color: #6ee7b7; }
+[data-theme="dark"] .text-emerald-600 { color: #34d399; }
+[data-theme="dark"] .text-amber-800 { color: #fde68a; }
+[data-theme="dark"] .text-amber-700 { color: #fcd34d; }
+[data-theme="dark"] .text-red-700 { color: #fca5a5; }
+[data-theme="dark"] .text-red-600 { color: #f87171; }
+[data-theme="dark"] .text-blue-700 { color: #93c5fd; }
+[data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select { background-color: var(--input); color: var(--foreground); border-color: var(--border); }
+
+/* Keep long navigation usable without introducing a bright scrollbar strip. */
+.client-scrollbar { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.client-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.client-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.client-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+.client-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+[data-theme="dark"] .client-scrollbar { scrollbar-color: #334155 transparent; }
+[data-theme="dark"] .client-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
+[data-theme="dark"] .client-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
