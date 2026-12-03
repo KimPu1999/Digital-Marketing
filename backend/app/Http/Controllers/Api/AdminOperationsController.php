@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AdminOperationsController extends Controller
@@ -97,7 +98,18 @@ class AdminOperationsController extends Controller
     private function checks(): array
     {
         $database = $this->probe(fn () => DB::connection()->getPdo());
-        $cache = $this->probe(fn () => Cache::store()->get('operations:health:read'));
+        $cache = $this->probe(function (): void {
+            $key = 'operations:health:probe:'.Str::uuid();
+            $value = Str::random(32);
+            Cache::store()->put($key, $value, now()->addSeconds(5));
+            try {
+                if (Cache::store()->get($key) !== $value) {
+                    throw new \RuntimeException('Cache read-after-write verification failed.');
+                }
+            } finally {
+                Cache::store()->forget($key);
+            }
+        });
         return [
             'application' => ['status' => 'ok', 'message' => 'Application process is responding.'],
             'database' => $database,

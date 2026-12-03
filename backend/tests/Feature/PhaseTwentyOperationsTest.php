@@ -21,7 +21,13 @@ class PhaseTwentyOperationsTest extends TestCase
     public function test_liveness_is_public_and_readiness_does_not_expose_secrets(): void
     {
         $this->getJson('/api/health/live')->assertOk()->assertJson(['status' => 'ok']);
-        $this->getJson('/api/health/ready')->assertOk()->assertJsonStructure(['status', 'data' => ['checks']])->assertJsonMissing(['password', 'APP_KEY']);
+        $this->getJson('/api/health/ready')
+            ->assertOk()
+            ->assertJsonStructure(['status', 'data' => ['checks']])
+            ->assertJsonPath('data.checks.application.status', 'ok')
+            ->assertJsonPath('data.checks.database.status', 'ok')
+            ->assertJsonPath('data.checks.cache.status', 'ok')
+            ->assertJsonMissing(['password', 'APP_KEY']);
     }
 
     public function test_operations_manager_can_record_readiness_and_requires_approval(): void
